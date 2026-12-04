@@ -725,7 +725,7 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   nodal/mesh results (max relative difference 4e-15); every page renders
   with no KaTeX errors; each exercise marks the right answers ✓ on 15
   random circuits.
-- **2026-12-04 21:55** — (code not deployed yet) Learning space: YouTube
+- **2026-12-04 21:44** — Portal deployment version 40: Learning space: YouTube
   videos (LessonItems Type VIDEO). Data: 26 VIDEO rows (LessonItems 12–37)
   from the owner's channel @darrelpasalo2393 (channel
   `UCoWBoX0ggStd2WdnMbJCgtw`, 94 videos, EE124 ones only): U1 A Mesh; U1 B
@@ -735,5 +735,6 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   U3 B series resonance + resonance examples; U4 A magnetic circuits Parts
   1–5 and U5 A polyphase Parts 1–2 (videos cover the whole unit — not split
   by topic yet); U7 A z, y, h/g, ABCD parameters. No nodal video and none
-  for Unit VI on the channel. Until the code is live, VIDEO rows are
-  ignored by the old code (harmless).
+  for Unit VI on the channel. Verified after deploying with a temporary
+  read-only editor function (removed): the live outline has all 26 videos
+  under the right topics.
