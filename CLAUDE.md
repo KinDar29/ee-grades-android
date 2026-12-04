@@ -773,3 +773,30 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   (LessonItems 38–43); old files trashed.
 - **2026-12-04** — Portal deployment version 42: video lectures shown large
   (up to 880 px wide, 16:9) and centred, one per row, title underneath.
+- **2026-12-05 00:20** — Data only: EE124 **Unit II learning content**, built
+  from the owner's Unit 2 videos (auto-captions read in the browser):
+  A Lecture 1 instantaneous/average power + Exercise 1 (series RLC: |Z|, Im,
+  θ, pf, P, p max), B reactive/apparent power + power triangle (+ capacitor
+  kvar on another supply), C complex power (three loads in different forms),
+  D power-factor correction (Qc, C, current before/after), E maximum power
+  transfer (Unit I T-network, ZL = Zth*, resistive-only RL = |Zth|).
+  LessonItems 44–53 (Drive root → Lectures, "EE124 U2… .html"). Exercises
+  use a scalar checker (1%); each marked the right answers ✓ on 15 random
+  problems; no KaTeX errors over 20 random examples per lecture.
+- **2026-12-05** — Portal deployment version 43: **per-student problem sets**.
+  A problem set can take a Drive folder of set PDFs (Assignments `Set
+  Files` = JSON list of file IDs, name order; a .zip in the folder is unpacked
+  once by `setFilesFromFolder_`). `student.assignment.set` gives each
+  student their own set: first request picks the least-used set number and
+  records it in master tab `AssignmentSets` (never changes; 50 sets → the
+  first 50 students all differ). Student card: "Get my problem set" / "My
+  problem set (Set N)"; Submissions list and side-by-side grader show each
+  student's set. `ensureColumns_` now also runs on the Assignments tab.
+  Data: root → "Problem Sets (per student)" → "EE124 Unit II - 50 sets …"
+  (zip of Set-01…Set-50.pdf, 10 problems each, variants of the Unit II
+  supplementary problems with new numbers / a different unknown on
+  alternate sets) and "EE124 Unit II - Problem Set ANSWER KEY (instructor
+  only).pdf" beside it (answers + key intermediate values for all 50 sets).
+  The owner creates the problem set (due date, column) and pastes the folder
+  link into "A different set for each student". Problem text stays out of
+  this repo.
