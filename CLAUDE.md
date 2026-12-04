@@ -811,3 +811,17 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   sets …" (zip, unpacked on the first problem set that uses the folder —
   takes ~2 min once) + "EE124 Unit III - Problem Set ANSWER KEY (instructor
   only).pdf". The Unit II set folder was already unpacked from the editor.
+- **2026-12-05 00:50** — Data only: EE124 **Units IV and V learning content**
+  from the owner's book *Electrical Circuits II* (Drive › Electrical
+  Circuits II › Electrical_Circuits_II.pdf, owner's choice for these two
+  units). IV (Ch. 4.4–4.7): A mutual inductance (examples 4.4.1–4.4.3),
+  B energy (k ≤ 1), C dot convention / series-parallel coupled coils / mesh
+  with M terms / reflected impedance, D ideal transformer. V (Ch. 3.2–3.6):
+  A balanced Y/Δ, B 4-wire unbalanced Y + neutral current, C three/two/one
+  wattmeter methods, D unbalanced Δ and 3-wire Y (Millman). LessonItems
+  60–75. Exercises ✓ on 15 random problems each. **Book erratum found**:
+  Example 4.6.3 prints I2 = 0.06∠90.57° but its own equations give
+  6/(1 + j100) = 0.06∠−89.43° (numerator should be +6); the lecture shows
+  the corrected value with a note. Problem sets: "EE124 Unit IV - 50 sets …"
+  and "EE124 Unit V - 50 sets …" (zips, unpacked on first use) + answer keys
+  in root → "Problem Sets (per student)".
