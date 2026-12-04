@@ -270,8 +270,17 @@ change log at the bottom for every change you ship.
   Topic Title, Kind TOPIC/LAB, Order, Visible) = the outline per SUBJECT,
   shared by all its sections. Student class page → "📚 Learning space" card:
   units as collapsible rows (topics inside + "Open Unit …"), unit page
-  (topic tiles), topic page (🎓 Lectures · 🧩 Activities · ✏️ Exercises —
-  empty until content is added in a later step), breadcrumbs, prev/next.
+  (topic tiles), topic page (🎓 Lectures · 🧩 Activities · ✏️ Exercises),
+  breadcrumbs, prev/next. **Content**: master tab `LessonItems` (Item ID,
+  Lesson ID, Type LECTURE/ACTIVITY/EXERCISE, Title, Summary, File ID, Order,
+  Visible); File ID = a self-contained HTML file in root → "Lectures"
+  (`learnItem_`, cached 10 min per file; `student.learn.item` enrolled only,
+  `admin.preview.learn.item`). The page (`renderLearnItem`) shows it in an
+  iframe `srcdoc` with `sandbox="allow-scripts allow-popups"` (no
+  same-origin: it can't touch the portal page or the token) plus a height
+  script (`LEARN_FRAME_SIZER` → postMessage `eeLearnHeight`); ⛶ Full screen.
+  Lecture files may load libraries from cdnjs (KaTeX 0.16.9). To change a
+  lecture, replace the Drive file's content (cache clears in 10 min).
   `student.learn` (enrolled only), `learnOutline_`. EE124's outline seeded
   from its syllabus (OVPAA-syllabus-template-2024-REV-1-EE124.pdf, Drive):
   Units I–VII, lecture topics A–E + the 10 lab experiments under their units.
@@ -668,3 +677,12 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   Owner: no laboratory in the learning space — the 10 experiment rows
   (Kind LAB) are kept but set Visible = FALSE, so only the 23 lecture topics
   show. Set Visible back to TRUE to bring one back.
+- **2026-12-04 21:00** — (not deployed yet) Learning-space content: lectures /
+  activities / exercises from master tab **LessonItems** shown inside the
+  portal (sandboxed frame). First lecture: EE124 Unit I A "Worked example:
+  T-network with two sources (nodal and mesh)" — Drive root → Lectures
+  (file `1V_c2btH4y3wnEJeItlfB-WZP_b941scm`), V1 = 100∠0°, V2 = 50∠30°,
+  Z1 = 4+j3, Z2 = 3−j4, Z3 = 6+j8 Ω; nodal (1 equation) and mesh (Cramer),
+  same branch currents, KCL + power balance, "Try new values" recomputes
+  every step. Tested in Chromium (30 random value sets: no KaTeX errors,
+  nodal = mesh every time; frame sandboxed, height follows content).
