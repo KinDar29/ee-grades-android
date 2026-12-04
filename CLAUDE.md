@@ -279,6 +279,11 @@ change log at the bottom for every change you ship.
   iframe `srcdoc` with `sandbox="allow-scripts allow-popups"` (no
   same-origin: it can't touch the portal page or the token) plus a height
   script (`LEARN_FRAME_SIZER` → postMessage `eeLearnHeight`); ⛶ Full screen.
+  Type **VIDEO**: File ID = a YouTube video ID; the topic page shows a
+  "🎬 Video lectures" card first (thumbnail from i.ytimg.com, the
+  youtube-nocookie player only after a click, `learnVideoHtml` /
+  `playLearnVideo`, referrerpolicy strict-origin-when-cross-origin);
+  `learnItem_` refuses VIDEO rows (nothing to read from Drive).
   Lecture files may load libraries from cdnjs (KaTeX 0.16.9). To change a
   lecture, replace the Drive file's content (cache clears in 10 min).
   `student.learn` (enrolled only), `learnOutline_`. EE124's outline seeded
@@ -720,3 +725,15 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   nodal/mesh results (max relative difference 4e-15); every page renders
   with no KaTeX errors; each exercise marks the right answers ✓ on 15
   random circuits.
+- **2026-12-04 21:55** — (code not deployed yet) Learning space: YouTube
+  videos (LessonItems Type VIDEO). Data: 26 VIDEO rows (LessonItems 12–37)
+  from the owner's channel @darrelpasalo2393 (channel
+  `UCoWBoX0ggStd2WdnMbJCgtw`, 94 videos, EE124 ones only): U1 A Mesh; U1 B
+  Superposition, Thévenin, Norton; U2 A–E (instantaneous/average power +
+  examples, reactive/apparent + examples, complex power, PF correction,
+  max average power transfer); U3 A parallel resonance (+ non-idealities),
+  U3 B series resonance + resonance examples; U4 A magnetic circuits Parts
+  1–5 and U5 A polyphase Parts 1–2 (videos cover the whole unit — not split
+  by topic yet); U7 A z, y, h/g, ABCD parameters. No nodal video and none
+  for Unit VI on the channel. Until the code is live, VIDEO rows are
+  ignored by the old code (harmless).
