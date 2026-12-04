@@ -681,8 +681,9 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   activities / exercises from master tab **LessonItems** shown inside the
   portal (sandboxed frame). First lecture: EE124 Unit I A "Worked example:
   T-network with two sources (nodal and mesh)" — Drive root → Lectures
-  (file `1V_c2btH4y3wnEJeItlfB-WZP_b941scm`), V1 = 100∠0°, V2 = 50∠30°,
+  (file `1XnBzEZ4KUkLENV8cYW8bCreJSnqzTgKn`), V1 = 100∠0°, V2 = 50∠30°,
   Z1 = 4+j3, Z2 = 3−j4, Z3 = 6+j8 Ω; nodal (1 equation) and mesh (Cramer),
-  same branch currents, KCL + power balance, "Try new values" recomputes
+  same branch currents, KCL check (no power yet — owner's request; power
+  comes in Unit II), "Try new values" recomputes
   every step. Tested in Chromium (30 random value sets: no KaTeX errors,
   nodal = mesh every time; frame sandboxed, height follows content).
