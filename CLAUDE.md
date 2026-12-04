@@ -800,3 +800,14 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   The owner creates the problem set (due date, column) and pastes the folder
   link into "A different set for each student". Problem text stays out of
   this repo.
+- **2026-12-05 00:30** — Data only: EE124 **Unit III learning content**
+  from the owner's Unit 3 videos: A parallel resonance (ideal RLC by
+  duality; real coil ∥ C: fr = (1/2π)√(1/LC − R²/L²), Zr = L/RC, Q, BW;
+  video example 25 Ω / 0.5 H / 5 μF), B series resonance (fr, Q, BW,
+  half-power frequencies, V_C = QV; video examples 5.1.1–5.1.3), C first-
+  order RC filters (no video — standard textbook treatment, noted on the
+  page). LessonItems 54–59. Exercises ✓ on 15 random problems each.
+  Problem sets: root → "Problem Sets (per student)" → "EE124 Unit III - 50
+  sets …" (zip, unpacked on the first problem set that uses the folder —
+  takes ~2 min once) + "EE124 Unit III - Problem Set ANSWER KEY (instructor
+  only).pdf". The Unit II set folder was already unpacked from the editor.
