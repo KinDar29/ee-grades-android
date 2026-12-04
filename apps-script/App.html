@@ -767,7 +767,7 @@ function loadLearn(sectionId, fresh) {
   return call('student.learn', { sectionId: sectionId }).then(function (d) { S.learn[sectionId] = d; return d; });
 }
 function learnCountText(t) {
-  var n = (t.lectures || []).length + (t.exercises || []).length;
+  var n = (t.videos || []).length + (t.lectures || []).length + (t.exercises || []).length;
   return n ? n + ' item' + (n === 1 ? '' : 's') : 'Nothing posted yet';
 }
 function learnCardHtml() {
@@ -827,7 +827,7 @@ function renderLearnUnit(sectionId, unitNo) {
       '<div class="learn-grid">' + u.topics.map(function (t) {
         return '<button class="learn-tile" data-topic="' + esc(t.id) + '"><div class="t-no">' + esc(t.no) +
           (t.kind === 'LAB' ? ' · Laboratory' : '') + '</div><div class="t-title">' + esc(t.title) + '</div>' +
-          '<div class="row" style="gap:6px;margin-top:8px"><span class="badge">Lectures</span><span class="badge">Exercises</span></div>' +
+          '<div class="row" style="gap:6px;margin-top:8px">' + ((t.videos || []).length ? '<span class="badge">▶ Videos</span>' : '') + '<span class="badge">Lectures</span><span class="badge">Exercises</span></div>' +
           '<div class="small muted" style="margin-top:6px">' + esc(learnCountText(t)) + '</div></button>';
       }).join('') + '</div>';
     setContent(html);
@@ -858,6 +858,8 @@ function renderLearnTopic(sectionId, unitNo, topicId) {
     var html = learnCrumbs(d, u, t) +
       '<div class="card"><div class="card-body"><div class="small muted">Unit ' + esc(u.roman) + ' · ' + esc(u.title) + '</div>' +
       '<h2 style="font-size:20px;margin:2px 0 0">' + esc(t.no) + (t.no ? '. ' : '') + esc(t.title) + '</h2></div></div>' +
+      ((t.videos || []).length ? '<div class="card"><div class="card-head"><h3>🎬 Video lectures</h3></div><div class="card-body learn-videos">' +
+        t.videos.map(learnVideoHtml).join('') + '</div></div>' : '') +
       group('🎓', 'Lectures', t.lectures || [], 'No lecture posted yet.') +
       group('✏️', 'Exercises', t.exercises || [], 'No exercise posted yet.') +
       '<div class="row" style="margin-top:6px">' +
@@ -868,6 +870,8 @@ function renderLearnTopic(sectionId, unitNo, topicId) {
     setContent(html);
     bindCrumbs(sectionId, unitNo);
     $('#content').addEventListener('click', function (e) {
+      var v = e.target.closest('[data-yt]');
+      if (v) { playLearnVideo(v); return; }
       var it = e.target.closest('[data-item]');
       if (it) { renderLearnItem(sectionId, unitNo, topicId, it.dataset.item); return; }
       var b = e.target.closest('[data-topic]');
@@ -876,6 +880,29 @@ function renderLearnTopic(sectionId, unitNo, topicId) {
   }).catch(function (err) {
     setContent('<div class="alert error"><span class="ic">!</span><div>' + esc(err.message) + '</div></div>');
   });
+}
+
+/*
+ * YouTube videos (LessonItems Type VIDEO): a thumbnail card that becomes the
+ * player only when clicked, so a topic with several videos stays light.
+ */
+function learnVideoHtml(v) {
+  var id = String(v.youtube || '').replace(/[^\w-]/g, '');
+  return '<div class="learn-video"><button class="lv-thumb" data-yt="' + esc(id) + '" aria-label="Play ' + esc(v.title) + '">' +
+    '<img loading="lazy" alt="" src="https://i.ytimg.com/vi/' + esc(id) + '/hqdefault.jpg"><span class="lv-play">▶</span></button>' +
+    '<div class="lv-text"><b>' + esc(v.title) + '</b>' + (v.summary ? '<span class="small muted">' + esc(v.summary) + '</span>' : '') +
+    '<a class="small" href="https://www.youtube.com/watch?v=' + esc(id) + '" target="_blank" rel="noopener">Open on YouTube ↗</a></div></div>';
+}
+function playLearnVideo(btn) {
+  var id = btn.dataset.yt;
+  var f = document.createElement('iframe');
+  f.className = 'lv-frame';
+  f.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id) + '?autoplay=1&rel=0&modestbranding=1';
+  f.title = 'Video lecture';
+  f.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share');
+  f.setAttribute('allowfullscreen', '');
+  f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+  btn.replaceWith(f);
 }
 
 /*

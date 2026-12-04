@@ -16,6 +16,9 @@
  *  sandboxed frame (scripts run, but it can't reach the portal page or the
  *  student's sign-in), so a lecture can have its own figures, equations and
  *  "try new values" buttons.
+ *  Type VIDEO: File ID holds a YouTube video ID (11 characters) instead of a
+ *  Drive file; the topic page shows it as a "▶" card that turns into an
+ *  embedded player (youtube-nocookie) when clicked.
  *
  *  Lessons columns: Lesson ID · Subject ID · Unit No · Unit Title · Topic No ·
  *  Topic Title · Kind (TOPIC | LAB) · Order · Visible (FALSE hides a row).
@@ -66,19 +69,23 @@ function learnOutline_(subjectId) {
     units[no].topics.push({
       id: str_(r['Lesson ID']), no: str_(r['Topic No']), title: str_(r['Topic Title']),
       kind: str_(r['Kind']).toUpperCase() || 'TOPIC', order: Number(r['Order']) || 0,
-      lectures: [], activities: [], exercises: []
+      lectures: [], activities: [], exercises: [], videos: []
     });
     byLesson[str_(r['Lesson ID'])] = units[no].topics[units[no].topics.length - 1];
   });
   learnItemRows_().forEach(function (it) {
     var t = byLesson[it.lessonId];
     if (!t) return;
+    if (it.type === 'VIDEO') {
+      if (/^[\w-]{11}$/.test(it.fileId)) t.videos.push({ id: it.id, title: it.title, summary: it.summary, order: it.order, youtube: it.fileId });
+      return;
+    }
     var list = { LECTURE: t.lectures, ACTIVITY: t.activities, EXERCISE: t.exercises }[it.type];
     if (list) list.push({ id: it.id, title: it.title, summary: it.summary, order: it.order });
   });
   var byOrder = function (a, b) { return a.order - b.order; };
   Object.keys(byLesson).forEach(function (k) {
-    byLesson[k].lectures.sort(byOrder); byLesson[k].activities.sort(byOrder); byLesson[k].exercises.sort(byOrder);
+    byLesson[k].lectures.sort(byOrder); byLesson[k].activities.sort(byOrder); byLesson[k].exercises.sort(byOrder); byLesson[k].videos.sort(byOrder);
   });
   order.sort(function (a, b) { return a - b; });
   return order.map(function (no) {
@@ -125,7 +132,7 @@ function learnItemRows_() {
 function learnItem_(sectionId, itemId) {
   var sec = getSectionRecord_(sectionId);
   var it = learnItemRows_().filter(function (x) { return x.id === str_(itemId); })[0];
-  if (!it) throw new Error('This item is not available.');
+  if (!it || it.type === 'VIDEO') throw new Error('This item is not available.');
   var lessonOk = false;
   learnOutline_(sec.subjectId).forEach(function (u) {
     u.topics.forEach(function (t) { if (t.id === it.lessonId) lessonOk = true; });
