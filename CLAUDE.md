@@ -665,3 +665,6 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   10 experiments, Units I–VII). Tested in Chromium with mock data: preview
   home → class → collapsible units → unit page → topic page → exit; student
   write calls refused in preview.
+  Owner: no laboratory in the learning space — the 10 experiment rows
+  (Kind LAB) are kept but set Visible = FALSE, so only the 23 lecture topics
+  show. Set Visible back to TRUE to bring one back.
