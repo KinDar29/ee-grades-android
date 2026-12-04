@@ -305,6 +305,20 @@ change log at the bottom for every change you ship.
   each class sheet's "Final Status" tab.
 - `Export.js` — printable PDF class record. `Setup.js` — `setUp()`,
   `installTriggers()`. `Triggers.js` — hourly `scheduledRosterSync`.
+- **Instant pages** (App.html, top: `fastLoad`, `cacheGet/Put/Clear`,
+  `prefetch`, `READ_ACTIONS`): student home, class, learning-space outline,
+  admin dashboard and gradebook draw at once from a copy saved in this tab
+  (memory + sessionStorage, key = action + payload + end of the token), then
+  re-read in the background; redrawn (scroll kept) only if the answer
+  differs and no window/exam is open. A thin bar shows while checking and
+  inputs on the page are paused. Every call not matching `READ_ACTIONS`
+  clears all copies (even on failure); `saveToken` clears them too. After the
+  student home loads, each current class + its outline is prefetched; topic
+  pages prefetch their first 3 items, item pages the next one (item HTML in
+  memory only); admin class rows prefetch the gradebook on hover/touch.
+  Preview mode never caches. Server: `learnHtmlCached_` (Learn.js) caches
+  lecture HTML in 30 000-character pieces, so big pages (supplementary,
+  ~500 KB) skip Drive too; `studentClassView_` reads Materials once.
 - `Utils.js` — sheet helpers, `withLock_` (re-entrant script lock), settings,
   grade scale. `Index.html` / `Styles.html` / `App.html` — the web UI.
 
@@ -858,3 +872,11 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   existing `student.learn`, `student.learn.item`, `student.assignment.set`,
   `student.assignment.submit`, `student.submission`). Debug build passed CI;
   not run on a device before release.
+- **2026-12-05 07:10** — Portal deployment version 44: **instant pages** —
+  saved copies + background refresh + prefetch (see "Instant pages"), lecture
+  HTML cached in pieces, one Materials read per class page. Tested in
+  Chromium with a 400 ms mock server: class/home/topic/item open with no
+  spinner after the first load, a changed score redraws after the check,
+  writes and token changes clear the copies; `learnHtmlCached_` in Node with
+  a 100 KB-per-value cache stub: 640 000-char page → 22 pieces, second read
+  without Drive.

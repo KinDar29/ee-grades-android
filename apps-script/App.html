@@ -19,8 +19,98 @@ var S = {
 /* ------------------------------- transport ------------------------------- */
 
 function call(action, payload) {
-  if (S.preview && /^student\./.test(action)) return previewCall(action, payload);
-  return realCall(action, payload);
+  var p = (S.preview && /^student\./.test(action)) ? previewCall(action, payload) : realCall(action, payload);
+  // Anything that may have changed data drops every saved page (even on failure:
+  // it may have half-written), so the next screen is read fresh.
+  if (!READ_ACTIONS.test(action)) p.then(cacheClear, cacheClear);
+  return p;
+}
+
+/* ------------------------------ instant pages ------------------------------ */
+/*
+ * Pages open from a copy saved in this tab (memory + sessionStorage, keyed by
+ * the session) and are re-read in the background; the page is redrawn only if
+ * the server's answer differs. While that check runs a thin bar shows at the
+ * top and inputs on the page are paused, so nobody edits numbers that are about
+ * to be replaced. Every write clears all saved copies (see call()), and the
+ * store is wiped whenever the token changes (sign in / out).
+ */
+var READ_ACTIONS = /^(session|portal|student\.(home|class|learn|learn\.item|updates|messages|material|file|submission)|admin\.(home|section\.data|preview\.[a-z.]+))$/;
+var CACHE = { mem: {} };
+function cacheKey(a, p) { return 'ee.c.' + String(S.token || '').slice(-16) + '|' + a + '|' + JSON.stringify(p || {}); }
+function cacheGet(a, p) {
+  if (S.preview) return null;
+  var k = cacheKey(a, p);
+  if (CACHE.mem.hasOwnProperty(k)) return CACHE.mem[k];
+  try { var t = sessionStorage.getItem(k); if (t) return (CACHE.mem[k] = JSON.parse(t)); } catch (e) { /* private mode */ }
+  return null;
+}
+function cachePut(a, p, d, memoryOnly) {
+  if (S.preview) return;
+  var k = cacheKey(a, p);
+  CACHE.mem[k] = d;
+  if (memoryOnly) return;
+  var t = JSON.stringify(d);
+  try { sessionStorage.setItem(k, t); }
+  catch (e) { cacheDropStored(); try { sessionStorage.setItem(k, t); } catch (e2) { /* too big: memory only */ } }
+}
+function cacheDropStored() {
+  try {
+    for (var i = sessionStorage.length - 1; i >= 0; i--) {
+      var k = sessionStorage.key(i);
+      if (k && k.indexOf('ee.c.') === 0) sessionStorage.removeItem(k);
+    }
+  } catch (e) { /* ignore */ }
+}
+function cacheClear() { CACHE.mem = {}; cacheDropStored(); }
+
+/**
+ * Draw a page from the saved copy at once (or show the spinner the first time),
+ * then refresh it. draw(data) paints; fail(err) handles a first load that
+ * failed; onFresh(data) runs once the server's copy is in (redrawn or not).
+ */
+function fastLoad(action, payload, text, draw, fail, onFresh) {
+  var hit = cacheGet(action, payload);
+  if (hit) {
+    try { draw(hit); } catch (e) { hit = null; }
+  }
+  if (!hit) loading(text);
+  var seq = S.viewSeq;
+  if (hit) document.body.classList.add('refreshing');
+  return call(action, payload).then(function (d) {
+    cachePut(action, payload, d);
+    if (S.viewSeq !== seq) return;                       // the person has moved on
+    document.body.classList.remove('refreshing');
+    var same = hit && JSON.stringify(hit) === JSON.stringify(d);
+    if (!same && !(hit && (EXAM || $('.modal-back')))) {
+      var y = window.scrollY;
+      draw(d);
+      if (hit) window.scrollTo(0, y);
+    }
+    if (onFresh) onFresh(d);
+  }).catch(function (err) {
+    if (S.viewSeq !== seq) return;
+    document.body.classList.remove('refreshing');
+    if (hit) toast('Showing the copy saved earlier. ' + err.message, 'error');
+    else fail(err);
+  });
+}
+
+/** Read something into the saved copies ahead of time (no drawing, errors ignored). */
+function prefetch(action, payload, memoryOnly) {
+  if (S.preview || cacheGet(action, payload)) return Promise.resolve();
+  return call(action, payload).then(function (d) { cachePut(action, payload, d, memoryOnly); }, function () {});
+}
+
+/** After the student home page: read each current class and its learning space. */
+function prefetchStudent(data) {
+  var cur = data.activeSemesterId;
+  var ids = (data.classes || []).filter(function (c) { return !cur || c.semesterId === cur; }).map(function (c) { return c.id; });
+  ids.reduce(function (chain, id) {
+    return chain
+      .then(function () { return prefetch('student.class', { sectionId: id }); })
+      .then(function () { return prefetch('student.learn', { sectionId: id }); });
+  }, Promise.resolve());
 }
 
 function realCall(action, payload) {
@@ -46,6 +136,7 @@ function realCall(action, payload) {
 /* -------------------------------- storage -------------------------------- */
 
 function saveToken(t) {
+  cacheClear();
   S.token = t || '';
   try { t ? localStorage.setItem('care.token', t) : localStorage.removeItem('care.token'); }
   catch (e) { /* private browsing */ }
@@ -103,6 +194,8 @@ function busy(button, on, label) {
  * they stack up across renders and one click fires the same action twice.
  */
 function setContent(html) {
+  S.viewSeq = (S.viewSeq || 0) + 1;
+  document.body.classList.remove('refreshing');
   var old = document.getElementById('content');
   var fresh = document.createElement('div');
   fresh.id = 'content';
@@ -764,7 +857,28 @@ function exitPreview() {
 S.learn = {};
 function loadLearn(sectionId, fresh) {
   if (!fresh && S.learn[sectionId]) return Promise.resolve(S.learn[sectionId]);
-  return call('student.learn', { sectionId: sectionId }).then(function (d) { S.learn[sectionId] = d; return d; });
+  var saved = !fresh && cacheGet('student.learn', { sectionId: sectionId });
+  var get = call('student.learn', { sectionId: sectionId }).then(function (d) {
+    S.learn[sectionId] = d;
+    cachePut('student.learn', { sectionId: sectionId }, d);
+    return d;
+  });
+  if (saved) { S.learn[sectionId] = saved; get.catch(function () {}); return Promise.resolve(saved); }
+  return get;
+}
+/** Lecture / exercise pages: kept in memory only (some are ~500 KB). */
+function loadLearnItem(sectionId, itemId) {
+  var hit = cacheGet('student.learn.item', { sectionId: sectionId, itemId: itemId });
+  if (hit) return Promise.resolve(hit);
+  return call('student.learn.item', { sectionId: sectionId, itemId: itemId }).then(function (it) {
+    cachePut('student.learn.item', { sectionId: sectionId, itemId: itemId }, it, true);
+    return it;
+  });
+}
+function prefetchLearnItems(sectionId, list) {
+  list.slice(0, 3).reduce(function (chain, it) {
+    return chain.then(function () { return prefetch('student.learn.item', { sectionId: sectionId, itemId: it.id }, true); });
+  }, Promise.resolve());
 }
 function learnCountText(t) {
   var n = (t.videos || []).length + (t.lectures || []).length + (t.exercises || []).length;
@@ -874,6 +988,7 @@ function renderLearnTopic(sectionId, unitNo, topicId) {
         (next ? '<button class="btn ghost sm" data-topic="' + esc(next.id) + '">' + esc(next.title) + ' →</button>' : '') +
       '</div>';
     setContent(html);
+    prefetchLearnItems(sectionId, [].concat(t.lectures || [], t.exercises || []).sort(function (a, b) { return (a.order || 0) - (b.order || 0); }));
     bindCrumbs(sectionId, unitNo);
     $('#content').addEventListener('click', function (e) {
       var v = e.target.closest('[data-yt]');
@@ -929,7 +1044,7 @@ function renderLearnItem(sectionId, unitNo, topicId, itemId) {
   var d;
   loadLearn(sectionId).then(function (x) {
     d = x;
-    return call('student.learn.item', { sectionId: sectionId, itemId: itemId });
+    return loadLearnItem(sectionId, itemId);
   }).then(function (it) {
     var u = d.units.filter(function (x) { return x.no === unitNo; })[0];
     var t = u && u.topics.filter(function (x) { return x.id === topicId; })[0];
@@ -939,6 +1054,7 @@ function renderLearnItem(sectionId, unitNo, topicId, itemId) {
     var idx = -1;
     all.forEach(function (x, i) { if (x.id === it.id) idx = i; });
     var prev = idx > 0 ? all[idx - 1] : null, next = idx >= 0 ? all[idx + 1] : null;
+    if (next) prefetchLearnItems(sectionId, [next]);
     setContent(learnCrumbs(d, u, t, it) +
       '<div class="card"><div class="card-body row" style="align-items:center;gap:10px">' +
         '<div style="flex:1;min-width:0"><div class="small muted">' + esc(kind) + ' · ' + esc(t.no) + (t.no ? '. ' : '') + esc(t.title) + '</div>' +
@@ -973,13 +1089,14 @@ function renderLearnItem(sectionId, unitNo, topicId, itemId) {
 }
 
 function renderStudentHome() {
-  loading('Loading your classes…');
-  call('student.home', {}).then(function (data) {
+  fastLoad('student.home', {}, 'Loading your classes…', function (data) {
     S.student = data;
     drawStudentHome();
-    checkScoreUpdates();
-  }).catch(function (err) {
+  }, function (err) {
     setContent('<div class="alert error"><span class="ic">!</span><div>' + esc(err.message) + '</div></div>');
+  }, function (data) {
+    checkScoreUpdates();
+    prefetchStudent(data);
   });
 }
 
@@ -1052,8 +1169,7 @@ function drawStudentHome() {
 }
 
 function renderStudentClass(sectionId) {
-  loading('Opening your class record…');
-  call('student.class', { sectionId: sectionId }).then(function (d) {
+  fastLoad('student.class', { sectionId: sectionId }, 'Opening your class record…', function (d) {
     var sec = d.section;
     var seen = seenLoad();
     var g = d.grade || {};
@@ -1180,7 +1296,7 @@ function renderStudentClass(sectionId) {
         delete S.updates.bySection[sec.id];
       }
     }
-  }).catch(function (err) {
+  }, function (err) {
     setContent('<button class="btn ghost sm" id="backHome" style="margin-bottom:14px">← All classes</button>' +
       '<div class="alert error"><span class="ic">!</span><div>' + esc(err.message) + '</div></div>');
     var b = $('#backHome');
@@ -2941,11 +3057,10 @@ function manageExams(section) {
 
 function renderAdmin() {
   if (S.section) { renderGradebook(S.section); return; }
-  loading('Loading dashboard…');
-  call('admin.home', { semesterId: S.admin ? S.admin.semesterId : '' }).then(function (data) {
+  fastLoad('admin.home', { semesterId: S.admin ? S.admin.semesterId : '' }, 'Loading dashboard…', function (data) {
     S.admin = data;
     drawAdminTab();
-  }).catch(function (err) {
+  }, function (err) {
     setContent('<div class="alert error"><span class="ic">!</span><div>' + esc(err.message) + '</div></div>');
   });
 }
@@ -4383,6 +4498,12 @@ function renderClassesTab() {
   bindSemesterPicker();
   var nb = $('#newSection');
   if (nb) nb.addEventListener('click', sectionModal);
+  var warm = function (e) {
+    var g = e.target.closest && e.target.closest('[data-gb]');
+    if (g) prefetch('admin.section.data', { sectionId: g.dataset.gb });
+  };
+  $('#content').addEventListener('mouseover', warm);
+  $('#content').addEventListener('touchstart', warm, { passive: true });
   $('#content').addEventListener('click', function (e) {
     var g = e.target.closest('[data-gb]');
     if (g) { S.section = g.dataset.gb; renderGradebook(g.dataset.gb); return; }
@@ -4483,12 +4604,11 @@ function sectionModal(section) {
 /* ------------------------------- gradebook -------------------------------- */
 
 function renderGradebook(sectionId) {
-  loading('Opening class record…');
   S.dirty = {};
-  call('admin.section.data', { sectionId: sectionId }).then(function (d) {
+  fastLoad('admin.section.data', { sectionId: sectionId }, 'Opening class record…', function (d) {
     S.gb = d;
     drawGradebook();
-  }).catch(function (err) {
+  }, function (err) {
     S.section = null;
     setContent('<div class="alert error"><span class="ic">!</span><div>' + esc(err.message) + '</div></div>' +
       '<button class="btn" id="backCls">← Back to classes</button>');
