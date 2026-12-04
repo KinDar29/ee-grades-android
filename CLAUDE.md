@@ -265,6 +265,22 @@ change log at the bottom for every change you ship.
   `student.updates` carries `messages` so the app (from 1.3.0) posts a phone
   notification for each new unread one. {grade}/{standing} use the
   assessment workbook's final grade when the class has one.
+- `Learn.js` — **Learning space** + **student preview**. Master tab `Lessons`
+  (one row per topic: Lesson ID, Subject ID, Unit No, Unit Title, Topic No,
+  Topic Title, Kind TOPIC/LAB, Order, Visible) = the outline per SUBJECT,
+  shared by all its sections. Student class page → "📚 Learning space" card:
+  units as collapsible rows (topics inside + "Open Unit …"), unit page
+  (topic tiles), topic page (🎓 Lectures · 🧩 Activities · ✏️ Exercises —
+  empty until content is added in a later step), breadcrumbs, prev/next.
+  `student.learn` (enrolled only), `learnOutline_`. EE124's outline seeded
+  from its syllabus (OVPAA-syllabus-template-2024-REV-1-EE124.pdf, Drive):
+  Units I–VII, lecture topics A–E + the 10 lab experiments under their units.
+  **Preview** ("👁 View as student" in the admin tab bar and on each class
+  page): `S.preview` in App.html routes student READ calls to
+  `admin.preview.home/class/learn/material` (`previewHome_` lists every
+  class; `previewClass_` = `studentClassView_` for a blank `__PREVIEW__`
+  student) and refuses every other student call client-side; nothing is
+  written, no "seen" state, no attempts — no bearing on grades.
 - Standings (`standingOf_` in `Sections.js`), shared by the class record and
   the summary: PASSED, CONDITIONAL (4.00), FAILED, INC, DROPPED, NONE (no
   scores). INC/Dropped are set per student in the admin gradebook and stored in
@@ -641,3 +657,14 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   into the editor — editor files were first checked to be identical to the
   repo's previous version. `tmpCheckMessages()` (temporary, removed) ran in
   the editor: placeholders OK, Messages tab read OK, mail quota 1500.
+- **2026-12-04 20:31** — Portal deployment version 38: Learning space (Units → topics →
+  Lectures / Activities / Exercises) on the student class page and "👁 View as
+  student" preview for the admin (`Learn.js`, `studentClassView_` split out of
+  `studentClass_`, `getMaterialFile_` allows the preview session). Data:
+  master tab **Lessons** created with EE124's outline (33 rows: 23 topics +
+  10 experiments, Units I–VII). Tested in Chromium with mock data: preview
+  home → class → collapsible units → unit page → topic page → exit; student
+  write calls refused in preview.
+  Owner: no laboratory in the learning space — the 10 experiment rows
+  (Kind LAB) are kept but set Visible = FALSE, so only the 23 lecture topics
+  show. Set Visible back to TRUE to bring one back.
