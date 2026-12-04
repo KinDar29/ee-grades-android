@@ -270,7 +270,7 @@ change log at the bottom for every change you ship.
   Topic Title, Kind TOPIC/LAB, Order, Visible) = the outline per SUBJECT,
   shared by all its sections. Student class page → "📚 Learning space" card:
   units as collapsible rows (topics inside + "Open Unit …"), unit page
-  (topic tiles), topic page (🎓 Lectures · 🧩 Activities · ✏️ Exercises),
+  (topic tiles), topic page (🎓 Lectures · ✏️ Exercises; Activities hidden),
   breadcrumbs, prev/next. **Content**: master tab `LessonItems` (Item ID,
   Lesson ID, Type LECTURE/ACTIVITY/EXERCISE, Title, Summary, File ID, Order,
   Visible); File ID = a self-contained HTML file in root → "Lectures"
@@ -677,13 +677,22 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   Owner: no laboratory in the learning space — the 10 experiment rows
   (Kind LAB) are kept but set Visible = FALSE, so only the 23 lecture topics
   show. Set Visible back to TRUE to bring one back.
-- **2026-12-04 21:00** — (not deployed yet) Learning-space content: lectures /
-  activities / exercises from master tab **LessonItems** shown inside the
-  portal (sandboxed frame). First lecture: EE124 Unit I A "Worked example:
-  T-network with two sources (nodal and mesh)" — Drive root → Lectures
-  (file `1XnBzEZ4KUkLENV8cYW8bCreJSnqzTgKn`), V1 = 100∠0°, V2 = 50∠30°,
-  Z1 = 4+j3, Z2 = 3−j4, Z3 = 6+j8 Ω; nodal (1 equation) and mesh (Cramer),
-  same branch currents, KCL check (no power yet — owner's request; power
-  comes in Unit II), "Try new values" recomputes
-  every step. Tested in Chromium (30 random value sets: no KaTeX errors,
-  nodal = mesh every time; frame sandboxed, height follows content).
+- **2026-12-04 21:10** — (not deployed yet) Learning-space content: lectures
+  and exercises from master tab **LessonItems** shown inside the portal
+  (sandboxed frame); Activities are no longer shown (owner's choice); an
+  item page's prev/next follow the Order column across lectures and
+  exercises. EE124 Unit I A (Drive root → Lectures), Order 1–4:
+  Lecture A "Nodal analysis of a T-network with two sources"
+  (`1V5F7NtlxSAvOx4W3DA72PODUWhnYGjhW`), Exercise A
+  (`1zJbbIzeAckF1hpgxRnfUtmHFO8LCvO_l`: random T-network, students enter
+  Va, I1, I2, I3 in polar form → ✓ Check, within 1% / 1°, hint when 180°
+  off, Show answers, New circuit — nothing saved), Lecture B "Mesh
+  analysis" (`1RmxIQ6BPhXRkCnRIy23K21jB3sDF4fNW`, ends with Va = I3·Z3 and
+  "Nodal or mesh?"), Exercise B (`1x3uGh1mVh5Nk1j2-gBjHT9ZKvhjQRTCG`: IA,
+  IB, I1, I2, I3, Va). Lecture example V1 = 100∠0°, V2 = 50∠30°, Z1 =
+  4+j3, Z2 = 3−j4, Z3 = 6+j8 Ω; no power yet (owner: power is Unit II).
+  The lecture HTML is built from shared parts (CSS, complex-number and
+  figure code) — the sources are not in this repo; edit the Drive files.
+  Tested in Chromium: no KaTeX errors over 20 random sets per lecture;
+  each exercise checked 15 random circuits with the right answers (all ✓)
+  and a 180°-off answer (hint shown); frame sandboxed, height follows.

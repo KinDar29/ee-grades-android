@@ -756,7 +756,8 @@ function exitPreview() {
 
 /* ============================== LEARNING SPACE ============================= */
 /*
- * Units → topics → (Lectures · Activities · Exercises), per subject (Learn.js).
+ * Units → topics → (Lectures · Exercises), per subject (Learn.js). Activities are
+ * not shown (owner's choice); prev/next on an item page follow the Order column.
  * The class page shows the units as collapsible rows; "Open Unit I" gives the
  * unit its own page, and a topic opens its own page.
  */
@@ -766,7 +767,7 @@ function loadLearn(sectionId, fresh) {
   return call('student.learn', { sectionId: sectionId }).then(function (d) { S.learn[sectionId] = d; return d; });
 }
 function learnCountText(t) {
-  var n = (t.lectures || []).length + (t.activities || []).length + (t.exercises || []).length;
+  var n = (t.lectures || []).length + (t.exercises || []).length;
   return n ? n + ' item' + (n === 1 ? '' : 's') : 'Nothing posted yet';
 }
 function learnCardHtml() {
@@ -826,7 +827,7 @@ function renderLearnUnit(sectionId, unitNo) {
       '<div class="learn-grid">' + u.topics.map(function (t) {
         return '<button class="learn-tile" data-topic="' + esc(t.id) + '"><div class="t-no">' + esc(t.no) +
           (t.kind === 'LAB' ? ' · Laboratory' : '') + '</div><div class="t-title">' + esc(t.title) + '</div>' +
-          '<div class="row" style="gap:6px;margin-top:8px"><span class="badge">Lectures</span><span class="badge">Activities</span><span class="badge">Exercises</span></div>' +
+          '<div class="row" style="gap:6px;margin-top:8px"><span class="badge">Lectures</span><span class="badge">Exercises</span></div>' +
           '<div class="small muted" style="margin-top:6px">' + esc(learnCountText(t)) + '</div></button>';
       }).join('') + '</div>';
     setContent(html);
@@ -858,7 +859,6 @@ function renderLearnTopic(sectionId, unitNo, topicId) {
       '<div class="card"><div class="card-body"><div class="small muted">Unit ' + esc(u.roman) + ' · ' + esc(u.title) + '</div>' +
       '<h2 style="font-size:20px;margin:2px 0 0">' + esc(t.no) + (t.no ? '. ' : '') + esc(t.title) + '</h2></div></div>' +
       group('🎓', 'Lectures', t.lectures || [], 'No lecture posted yet.') +
-      group('🧩', 'Activities', t.activities || [], 'No activity posted yet.') +
       group('✏️', 'Exercises', t.exercises || [], 'No exercise posted yet.') +
       '<div class="row" style="margin-top:6px">' +
         (prev ? '<button class="btn ghost sm" data-topic="' + esc(prev.id) + '">← ' + esc(prev.title) + '</button>' : '') +
@@ -902,7 +902,7 @@ function renderLearnItem(sectionId, unitNo, topicId, itemId) {
     var t = u && u.topics.filter(function (x) { return x.id === topicId; })[0];
     if (!t) throw new Error('This topic is not available.');
     var kind = { LECTURE: '🎓 Lecture', ACTIVITY: '🧩 Activity', EXERCISE: '✏️ Exercise' }[it.type] || '';
-    var all = [].concat(t.lectures || [], t.activities || [], t.exercises || []);
+    var all = [].concat(t.lectures || [], t.exercises || []).sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
     var idx = -1;
     all.forEach(function (x, i) { if (x.id === it.id) idx = i; });
     var prev = idx > 0 ? all[idx - 1] : null, next = idx >= 0 ? all[idx + 1] : null;
