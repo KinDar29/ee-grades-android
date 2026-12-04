@@ -825,3 +825,18 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   the corrected value with a note. Problem sets: "EE124 Unit IV - 50 sets …"
   and "EE124 Unit V - 50 sets …" (zips, unpacked on first use) + answer keys
   in root → "Problem Sets (per student)".
+- **2026-12-05 06:00** — Data only: EE124 **Units VI and VII learning
+  content**. VI (no video and the book's Ch. 6–8 are empty title pages, so
+  standard textbook treatment + the owner's per-unit / symmetrical-
+  components problem set): A per-unit system (bases, change of base, 3-phase
+  fault), B symmetrical components (a operator, analysis/synthesis). VII from
+  the owner's Unit 7 videos (T-network 200/400/300 Ω, z = [[600, 400],
+  [400, 700]]): A z/y/h/g/ABCD parameters, B terminated two-ports (Zin, Zout,
+  gains), C series/parallel/cascade. LessonItems 76–85. Exercises ✓ on 15
+  random problems each; no KaTeX errors. **Owner's PS key error**: Unit VI
+  item 2 (Ia = 30+j40, Ib = 20+j20, Ic = 40−j20) gives I2 = 11.55 + j19.11
+  A, not 25 − j4 (the lecture says so). Problem sets: "EE124 Unit VI - 50
+  sets …" and "EE124 Unit VII - 50 sets …" (zips, unpacked on first use) +
+  answer keys in root → "Problem Sets (per student)". Unit VII sets are
+  based on the owner's two-port problem set (no board-exam supplementary
+  problems found for Unit VII).
