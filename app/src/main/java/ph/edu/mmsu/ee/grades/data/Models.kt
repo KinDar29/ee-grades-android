@@ -278,7 +278,127 @@ data class StudentClass(
     /** Course-outcome self-assessment survey, or null when the class has none. */
     val survey: Survey? = null,
     /** Syllabus / TOS PDFs the admin made visible (portal `courseFilesFor_`). */
-    val files: List<CourseFile> = emptyList()
+    val files: List<CourseFile> = emptyList(),
+    /** Released materials with type and week/unit group (portal 19+). */
+    val materials: List<Material> = emptyList(),
+    /** Open problem sets (portal "assignments"). */
+    val assignments: List<ProblemSet> = emptyList()
+)
+
+/** One released material: module, problem set, syllabus, TOS or other. */
+@Serializable
+data class Material(
+    val id: String = "",
+    val type: String = "",
+    val typeLabel: String = "",
+    val title: String = "",
+    val group: String = "",
+    val order: Double = 0.0,
+    val name: String = "",
+    val size: Long = 0,
+    val uploaded: String = ""
+)
+
+/** A problem set as the student sees it (portal `studentAssignments_`). */
+@Serializable
+data class ProblemSet(
+    val id: String = "",
+    val title: String = "",
+    val instructions: String = "",
+    /** Material ID of the shared problem-set PDF, when there is one. */
+    val materialId: String = "",
+    /** Number of per-student versions; 0 = everyone gets the same PDF. */
+    val sets: Int = 0,
+    val mySet: Int? = null,
+    val dueAt: String = "",
+    val allowLate: Boolean = false,
+    val pastDue: Boolean = false,
+    val canSubmit: Boolean = true,
+    val submission: Submission? = null,
+    val score: Double? = null,
+    val max: Double? = null
+)
+
+@Serializable
+data class Submission(
+    val id: String = "",
+    val fileName: String = "",
+    val size: Long = 0,
+    val submittedAt: String = "",
+    val late: Boolean = false,
+    val fileDeleted: Boolean = false
+)
+
+/** `student.assignment.submit` reply. */
+@Serializable
+data class SubmitResult(
+    val submittedAt: String = "",
+    val late: Boolean = false,
+    val fileName: String = "",
+    val size: Long = 0,
+    val replaced: Boolean = false
+)
+
+/* ---------------------------- learning space ---------------------------- */
+
+/** `student.learn`: the subject's outline (units → topics → items). */
+@Serializable
+data class LearnData(
+    val section: ClassSection = ClassSection(),
+    val units: List<LearnUnit> = emptyList()
+)
+
+@Serializable
+data class LearnUnit(
+    val no: Int = 0,
+    val roman: String = "",
+    val title: String = "",
+    val topics: List<LearnTopic> = emptyList()
+)
+
+@Serializable
+data class LearnTopic(
+    val id: String = "",
+    val no: String = "",
+    val title: String = "",
+    /** TOPIC, LAB or SUPP (supplementary problems, opens its first item). */
+    val kind: String = "TOPIC",
+    val order: Double = 0.0,
+    val lectures: List<LearnEntry> = emptyList(),
+    val exercises: List<LearnEntry> = emptyList(),
+    val videos: List<LearnVideo> = emptyList()
+) {
+    val isSupp: Boolean get() = kind.equals("SUPP", true)
+    /** Lectures and exercises in the owner's Order, as the portal's prev/next. */
+    val readingOrder: List<LearnEntry> get() = (lectures + exercises).sortedBy { it.order }
+}
+
+@Serializable
+data class LearnEntry(
+    val id: String = "",
+    val title: String = "",
+    val summary: String = "",
+    val order: Double = 0.0
+)
+
+@Serializable
+data class LearnVideo(
+    val id: String = "",
+    val title: String = "",
+    val summary: String = "",
+    val order: Double = 0.0,
+    val youtube: String = ""
+)
+
+/** `student.learn.item`: one lecture or exercise as a self-contained HTML page. */
+@Serializable
+data class LearnItemData(
+    val id: String = "",
+    val lessonId: String = "",
+    val type: String = "",
+    val title: String = "",
+    val summary: String = "",
+    val html: String = ""
 )
 
 @Serializable

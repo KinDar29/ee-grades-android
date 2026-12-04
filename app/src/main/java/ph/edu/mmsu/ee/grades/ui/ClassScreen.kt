@@ -51,7 +51,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ph.edu.mmsu.ee.grades.data.ClassItem
-import ph.edu.mmsu.ee.grades.data.CourseFile
+import ph.edu.mmsu.ee.grades.data.DownloadedFile
+import ph.edu.mmsu.ee.grades.data.Material
+import ph.edu.mmsu.ee.grades.data.ProblemSet
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.saveable.rememberSaveable
 import ph.edu.mmsu.ee.grades.data.Grade
 import ph.edu.mmsu.ee.grades.data.StudentClass
 import ph.edu.mmsu.ee.grades.data.Survey
@@ -61,16 +67,35 @@ import ph.edu.mmsu.ee.grades.data.Survey
 fun ClassScreen(
     sectionId: String,
     onBack: () -> Unit,
+    onOpenLearn: () -> Unit,
     onAuthLost: (String?) -> Unit
 ) {
     val vm: ClassViewModel = viewModel()
     val context = LocalContext.current
+    // A view-only course file (module, syllabus, TOS…) open in the in-app viewer.
+    var viewing by remember { mutableStateOf<Pair<File, String>?>(null) }
+
+    // Which problem set the file picker is choosing an answer PDF for.
+    var pickingFor by rememberSaveable { mutableStateOf<String?>(null) }
+    val pickPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val target = pickingFor
+        pickingFor = null
+        if (uri == null || target == null) return@rememberLauncherForActivityResult
+        vm.submit(
+            assignmentId = target,
+            read = { readPicked(context, uri) },
+            onDone = { msg -> Toast.makeText(context, msg, Toast.LENGTH_LONG).show() },
+            onError = { msg -> Toast.makeText(context, msg, Toast.LENGTH_LONG).show() }
+        )
+    }
+    val showPdf: (DownloadedFile, String) -> Unit = { got, label ->
+        if (got.downloadable) openPdf(context, got.file) else viewing = got.file to label
+    }
+    val toast: (String) -> Unit = { msg -> Toast.makeText(context, msg, Toast.LENGTH_LONG).show() }
 
     LaunchedEffect(sectionId) { vm.start(sectionId) }
     LaunchedEffect(vm.authLost) { vm.authLost?.let(onAuthLost) }
 
-    // A view-only course file (module, syllabus, TOS…) open in the in-app viewer.
-    var viewing by remember { mutableStateOf<Pair<File, String>?>(null) }
     viewing?.let { (file, label) ->
         ViewOnlyPdf(file = file, title = label, onClose = { viewing = null })
     }
@@ -130,21 +155,42 @@ fun ClassScreen(
                         item { SurveyCard(survey) }
                     }
 
-                    if (data.files.isNotEmpty()) {
+                    item { LearnCard(onOpenLearn) }
+
+                    if (data.assignments.isNotEmpty()) {
                         item {
-                            CourseFilesCard(
-                                files = data.files,
+                            ProblemSetsCard(
+                                sets = data.assignments,
+                                materials = data.materials,
                                 opening = vm.openingFile,
-                                onOpen = { kind ->
-                                    vm.openFile(
-                                        kind = kind,
-                                        cacheDir = context.cacheDir,
-                                        onReady = { got ->
-                                            if (got.downloadable) openPdf(context, got.file)
-                                            else viewing = got.file to (data.files.firstOrNull { it.kind == kind }?.label ?: got.file.name)
-                                        },
-                                        onError = { msg -> Toast.makeText(context, msg, Toast.LENGTH_LONG).show() }
-                                    )
+                                uploading = vm.uploading,
+                                onGetSet = { ps ->
+                                    vm.openMySet(ps.id, context.cacheDir, { showPdf(it, ps.title) }, toast)
+                                },
+                                onOpenMaterial = { id, label ->
+                                    vm.openFile(id, context.cacheDir, { showPdf(it, label) }, toast)
+                                },
+                                onUpload = { ps ->
+                                    pickingFor = ps.id
+                                    pickPdf.launch(arrayOf("application/pdf"))
+                                },
+                                onViewMine = { ps ->
+                                    vm.openMySubmission(ps.id, context.cacheDir, { showPdf(it, ps.title) }, toast)
+                                }
+                            )
+                        }
+                    }
+
+                    val materials = data.materials.ifEmpty {
+                        data.files.map { Material(id = it.kind, title = it.label, name = it.name, size = it.size) }
+                    }
+                    if (materials.isNotEmpty()) {
+                        item {
+                            MaterialsCard(
+                                materials = materials,
+                                opening = vm.openingFile,
+                                onOpen = { m ->
+                                    vm.openFile(m.id, context.cacheDir, { showPdf(it, m.title) }, toast)
                                 }
                             )
                         }
@@ -363,40 +409,196 @@ private fun SurveyCard(survey: Survey) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CourseFilesCard(files: List<CourseFile>, opening: String?, onOpen: (String) -> Unit) {
+private fun LearnCard(onOpen: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onOpen,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("📚", style = MaterialTheme.typography.headlineSmall)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Learning space", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Lectures, exercises, videos and board-exam problems, unit by unit.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            Text("›", style = MaterialTheme.typography.headlineSmall)
+        }
+    }
+}
+
+@Composable
+private fun MaterialsCard(materials: List<Material>, opening: String?, onOpen: (Material) -> Unit) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = 12.dp)) {
             Text(
-                text = "Course files",
+                text = "Materials",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
-            files.forEachIndexed { i, f ->
-                if (i > 0) HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+            var lastGroup: String? = null
+            materials.forEachIndexed { i, m ->
+                if (m.group.isNotBlank() && m.group != lastGroup) {
+                    Text(
+                        text = m.group,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp)
+                    )
+                } else if (i > 0) {
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                }
+                lastGroup = m.group
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(f.label, style = MaterialTheme.typography.bodyLarge)
+                        Text(m.title.ifBlank { m.name }, style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            text = f.name + if (f.size > 0) " · " + fileSizeLabel(f.size) else "",
+                            text = listOf(m.typeLabel, if (m.size > 0) fileSizeLabel(m.size) else "")
+                                .filter { it.isNotBlank() }.joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    if (opening == f.kind) {
+                    if (opening == m.id) {
                         CircularProgressIndicator(modifier = Modifier.padding(12.dp).size(20.dp), strokeWidth = 2.dp)
                     } else {
-                        TextButton(onClick = { onOpen(f.kind) }, enabled = opening == null) { Text("View") }
+                        TextButton(onClick = { onOpen(m) }, enabled = opening == null) { Text("View") }
                     }
                 }
             }
         }
     }
 }
+
+@Composable
+private fun ProblemSetsCard(
+    sets: List<ProblemSet>,
+    materials: List<Material>,
+    opening: String?,
+    uploading: String?,
+    onGetSet: (ProblemSet) -> Unit,
+    onOpenMaterial: (String, String) -> Unit,
+    onUpload: (ProblemSet) -> Unit,
+    onViewMine: (ProblemSet) -> Unit
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(vertical = 12.dp)) {
+            Text(
+                text = "Problem sets",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+            sets.forEachIndexed { i, ps ->
+                if (i > 0) HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Text(ps.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                    val due = buildString {
+                        if (ps.dueAt.isNotBlank()) append("Due ${ps.dueAt}")
+                        if (ps.pastDue) append(if (ps.allowLate) " · past due, late accepted" else " · closed")
+                    }
+                    if (due.isNotBlank()) {
+                        Text(due, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (ps.instructions.isNotBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(ps.instructions, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    val status = when {
+                        ps.score != null -> "Score: ${ps.score.tidy()}" + (ps.max?.let { " / ${it.tidy()}" } ?: "")
+                        ps.submission != null -> "✓ Submitted ${ps.submission.submittedAt}" + if (ps.submission.late) " (late)" else ""
+                        else -> "Not submitted yet"
+                    }
+                    Text(
+                        status,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (ps.submission == null && ps.score == null) MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val busy = opening != null || uploading != null
+                        if (ps.sets > 0) {
+                            BusyButton(
+                                label = ps.mySet?.let { "My problem set (Set $it)" } ?: "Get my problem set",
+                                spinning = opening == "set:${ps.id}", enabled = !busy, primary = ps.submission == null
+                            ) { onGetSet(ps) }
+                        } else if (ps.materialId.isNotBlank()) {
+                            val label = materials.firstOrNull { it.id == ps.materialId }?.title ?: ps.title
+                            BusyButton("Problem set", opening == ps.materialId, !busy, ps.submission == null) {
+                                onOpenMaterial(ps.materialId, label)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val busy = opening != null || uploading != null
+                        if (ps.canSubmit) {
+                            BusyButton(
+                                label = if (ps.submission != null) "Replace my answer (PDF)" else "Upload my answer (PDF)",
+                                spinning = uploading == ps.id, enabled = !busy, primary = false
+                            ) { onUpload(ps) }
+                        }
+                        if (ps.submission != null && !ps.submission.fileDeleted) {
+                            TextButton(onClick = { onViewMine(ps) }, enabled = !busy) {
+                                if (opening == "sub:${ps.id}") CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                else Text("View mine")
+                            }
+                        }
+                    }
+                    if (uploading == ps.id) {
+                        Text(
+                            "Uploading… keep the app open.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BusyButton(label: String, spinning: Boolean, enabled: Boolean, primary: Boolean, onClick: () -> Unit) {
+    val content: @Composable () -> Unit = {
+        if (spinning) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(label)
+    }
+    if (primary) Button(onClick = onClick, enabled = enabled) { content() }
+    else OutlinedButton(onClick = onClick, enabled = enabled) { content() }
+}
+
+/** Reads the picked PDF: its display name and bytes (refuses files over 10 MB before reading them all). */
+private suspend fun readPicked(context: Context, uri: Uri): Pair<String, ByteArray> =
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        var name = "answer.pdf"
+        var size = -1L
+        context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+            if (c.moveToFirst()) {
+                val n = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                val sz = c.getColumnIndex(OpenableColumns.SIZE)
+                if (n >= 0) c.getString(n)?.let { name = it }
+                if (sz >= 0 && !c.isNull(sz)) size = c.getLong(sz)
+            }
+        }
+        if (size > 10L * 1024 * 1024) throw ph.edu.mmsu.ee.grades.data.ApiException(
+            "The file is larger than 10 MB. Scan at a lower resolution and try again."
+        )
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: throw java.io.IOException("unreadable")
+        name to bytes
+    }
 
 private fun fileSizeLabel(bytes: Long): String =
     if (bytes >= 1_048_576) String.format(java.util.Locale.US, "%.1f MB", bytes / 1_048_576.0)

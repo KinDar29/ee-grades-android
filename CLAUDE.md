@@ -362,6 +362,17 @@ Rules that matter:
   `portal` says `registrationOpen`) → `ui/RegisterScreen.kt` (same form as the
   portal: `register.options` / `register.start` / `register.verify`), then
   signs in with the new password.
+- From 1.3.0 the class page shows **Learning space** (→ `ui/LearnScreen.kt`:
+  outline → unit → topic → lecture/exercise in a WebView with JS on, no
+  file/content access, no JS bridge, links open in the browser; videos open
+  the YouTube app; SUPP opens its first item; prev/next follow Order;
+  `student.learn` cached in DataStore, item HTML kept in memory for the last
+  6), **Problem sets** (`student.class` `assignments`: Get my problem set /
+  linked problem-set material, Upload / Replace my answer via the system file
+  picker → `student.assignment.submit` base64, ≤ 10 MB and %PDF checked first,
+  View mine → `student.submission`, score when published) and **Materials**
+  (`materials`, grouped by week/unit; falls back to `files`). Exams stay
+  portal-only.
 - E-mail gate: `ApiClient` reads `mustVerifyEmail` from any error and sets
   `SessionSignals.emailNeeded`; `AppViewModel` then switches to
   `AuthPhase.MustVerifyEmail` → `ConfirmEmailScreen` (`account.email.send` /
@@ -840,3 +851,10 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   answer keys in root → "Problem Sets (per student)". Unit VII sets are
   based on the owner's two-port problem set (no board-exam supplementary
   problems found for Unit VII).
+- **2026-12-05 06:40** — App **1.3.0** (versionCode 4): learning space,
+  problem sets (own per-student set, upload/replace answer PDF, status and
+  score) and the grouped Materials list; also ships the instructor-message
+  notifications written for portal version 37. No portal change needed (uses
+  existing `student.learn`, `student.learn.item`, `student.assignment.set`,
+  `student.assignment.submit`, `student.submission`). Debug build passed CI;
+  not run on a device before release.

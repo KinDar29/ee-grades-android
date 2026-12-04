@@ -23,6 +23,7 @@ private object Route {
     const val CHANGE_PASSWORD = "change-password"
     const val CLASS = "class"
     const val SECTION = "section"
+    const val LEARN = "learn"
 }
 
 /**
@@ -92,7 +93,20 @@ private fun SignedInNav(app: AppViewModel) {
             route = "${Route.CLASS}/{sectionId}",
             arguments = listOf(navArgument("sectionId") { type = NavType.StringType })
         ) { entry ->
+            val sectionId = entry.arguments?.getString("sectionId").orEmpty()
             ClassScreen(
+                sectionId = sectionId,
+                onBack = { nav.popBackStack() },
+                onOpenLearn = { nav.navigate("${Route.LEARN}/$sectionId") },
+                onAuthLost = onAuthLost
+            )
+        }
+
+        composable(
+            route = "${Route.LEARN}/{sectionId}",
+            arguments = listOf(navArgument("sectionId") { type = NavType.StringType })
+        ) { entry ->
+            LearnScreen(
                 sectionId = entry.arguments?.getString("sectionId").orEmpty(),
                 onBack = { nav.popBackStack() },
                 onAuthLost = onAuthLost

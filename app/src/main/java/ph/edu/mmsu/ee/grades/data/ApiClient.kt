@@ -57,7 +57,7 @@ class ApiClient(private val baseUrl: String) {
     private val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(90, TimeUnit.SECONDS)   // Sheets can be slow; be patient
-        .writeTimeout(30, TimeUnit.SECONDS)
+        .writeTimeout(180, TimeUnit.SECONDS)  // answer PDFs up to 10 MB on slow data
         .followRedirects(true)
         .followSslRedirects(true)
         .retryOnConnectionFailure(true)
