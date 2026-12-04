@@ -30,8 +30,11 @@ var SUBMIT = {
 SCHEMA[SUBMIT.ASSIGN_TAB] = [
   'Assignment ID', 'Section ID', 'Title', 'Instructions', 'Material ID',
   'Assessment ID', 'Due At', 'Allow Late', 'Open', 'Folder ID',
-  'Created At', 'Created By'
+  'Created At', 'Created By', 'Set Files'
 ];
+// per-student versions: one row per student per assignment, set number kept for good
+SUBMIT.SETS_TAB = 'AssignmentSets';
+SCHEMA[SUBMIT.SETS_TAB] = ['Assignment ID', 'Section ID', 'Student ID', 'Set No', 'Assigned At'];
 SCHEMA[SUBMIT.TAB] = [
   'Submission ID', 'Assignment ID', 'Section ID', 'Student ID', 'Drive File ID',
   'File Name', 'Size', 'Submitted At', 'Late', 'File Deleted At'
@@ -78,7 +81,91 @@ function assignmentOut_(r) {
     dueAt: dateTimeText_(r['Due At']),
     allowLate: bool_(r['Allow Late']),
     open: str_(r['Open']) === '' ? true : bool_(r['Open']),
-    folderId: str_(r['Folder ID'])
+    folderId: str_(r['Folder ID']),
+    sets: setFilesOf_(r)
+  };
+}
+
+/** Drive file IDs of the per-student versions (JSON list), or []. */
+function setFilesOf_(r) {
+  try { var v = JSON.parse(str_(r['Set Files']) || '[]'); return Array.isArray(v) ? v.map(str_) : []; } catch (e) { return []; }
+}
+
+/** PDFs in a Drive folder (link or ID), sorted by name — the per-student sets. */
+function setFilesFromFolder_(ref) {
+  var m = str_(ref).match(/[-\w]{25,}/);
+  if (!m) throw new Error('Paste the link of the Drive folder that holds the set PDFs.');
+  var folder = DriveApp.getFolderById(m[0]);
+  function pdfs() {
+    var it = folder.getFiles(), out = [], zips = [];
+    while (it.hasNext()) {
+      var f = it.next();
+      if (f.isTrashed()) continue;
+      if (f.getMimeType() === 'application/pdf') out.push({ id: f.getId(), name: f.getName() });
+      else if (/\.zip$/i.test(f.getName())) zips.push(f);
+    }
+    return { files: out, zips: zips };
+  }
+  var found = pdfs(), files = found.files;
+  // a .zip of the set PDFs is unpacked into the folder once (one upload instead of fifty)
+  if (!files.length && found.zips.length) {
+    found.zips.forEach(function (z) {
+      Utilities.unzip(z.getBlob().setContentType('application/zip')).forEach(function (b) {
+        if (/\.pdf$/i.test(b.getName())) folder.createFile(b.setContentType('application/pdf').setName(b.getName().replace(/^.*\//, '')));
+      });
+    });
+    files = pdfs().files;
+  }
+  if (!files.length) throw new Error('That folder has no PDF files.');
+  files.sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true }); });
+  return files.map(function (f) { return f.id; });
+}
+
+/** { studentId(lower) -> set no } for one assignment. */
+function setNumbers_(assignmentId) {
+  var out = {};
+  readTable_(tab_(SUBMIT.SETS_TAB)).rows.forEach(function (r) {
+    if (str_(r['Assignment ID']) === str_(assignmentId)) out[str_(r['Student ID']).toLowerCase()] = Number(r['Set No']) || 0;
+  });
+  return out;
+}
+
+/**
+ * The student's own version of a problem set. The first request picks the
+ * least-used set number (lowest first) and records it, so it never changes.
+ */
+function studentSetFile_(session, p) {
+  var a = assignmentById_(p.sectionId, p.assignmentId);
+  if (!a.sets.length) throw new Error('This problem set has no per-student versions.');
+  var setNo;
+  if (session.preview) setNo = 1;
+  else {
+    if (!studentEnrolled_(p.sectionId, session.id)) throw new Error('You are not enrolled in this class.');
+    if (!a.open) throw new Error('This problem set is not available.');
+    var me = str_(session.id).toLowerCase();
+    setNo = setNumbers_(a.id)[me];
+    if (!setNo) {
+      setNo = withLock_(function () {
+        var have = setNumbers_(a.id);
+        if (have[me]) return have[me];
+        var used = {};
+        for (var k in have) used[have[k]] = (used[have[k]] || 0) + 1;
+        var best = 1;
+        for (var n = 1; n <= a.sets.length; n++) if ((used[n] || 0) < (used[best] || 0)) best = n;
+        appendObject_(tab_(SUBMIT.SETS_TAB), {
+          'Assignment ID': a.id, 'Section ID': str_(p.sectionId), 'Student ID': session.id,
+          'Set No': best, 'Assigned At': nowStamp_()
+        });
+        return best;
+      });
+    }
+  }
+  var file = DriveApp.getFileById(a.sets[setNo - 1]);
+  return {
+    kind: a.id, id: a.id, label: a.title + ' · Set ' + setNo, title: a.title + ' · Set ' + setNo,
+    name: (a.title + ' - Set ' + setNo).replace(/[^\w .-]+/g, '') + '.pdf', setNo: setNo,
+    mimeType: 'application/pdf', type: 'PROBLEM_SET', downloadable: true,
+    data: Utilities.base64Encode(file.getBlob().getBytes())
   };
 }
 
@@ -229,6 +316,8 @@ function createAssignment_(session, p) {
     if (allowed.indexOf(id) > -1 && targets.indexOf(id) < 0) targets.push(id);
   });
 
+  var setFiles = str_(p.setFolder) ? setFilesFromFolder_(p.setFolder) : [];
+
   // the linked material, matched in each sibling by its Drive file
   var mat = null;
   if (str_(p.materialId)) {
@@ -258,7 +347,8 @@ function createAssignment_(session, p) {
         'Instructions': str_(p.instructions).slice(0, 2000), 'Material ID': materialId,
         'Assessment ID': assessmentId, 'Due At': "'" + due, 'Allow Late': p.allowLate ? 'TRUE' : 'FALSE',
         'Open': p.open === false ? 'FALSE' : 'TRUE', 'Folder ID': folder.getId(),
-        'Created At': nowStamp_(), 'Created By': session.id
+        'Created At': nowStamp_(), 'Created By': session.id,
+        'Set Files': setFiles.length ? JSON.stringify(setFiles) : ''
       });
     });
     logAction_(session.id, session.role, 'ASSIGNMENT_CREATE', sec.id, { title: title, sections: targets.join(',') });
@@ -276,6 +366,7 @@ function updateAssignment_(session, p) {
     if (p.title !== undefined && str_(p.title)) patch['Title'] = str_(p.title).slice(0, 120);
     if (p.instructions !== undefined) patch['Instructions'] = str_(p.instructions).slice(0, 2000);
     if (p.materialId !== undefined) patch['Material ID'] = str_(p.materialId);
+    if (p.setFolder !== undefined && str_(p.setFolder)) patch['Set Files'] = JSON.stringify(setFilesFromFolder_(p.setFolder));
     if (p.dueAt !== undefined) {
       var due = dateTimeText_(p.dueAt);
       if (!due) throw new Error('Please set the due date and time.');
@@ -317,6 +408,7 @@ function adminSubmissions_(session, sectionId, assignmentId) {
   var col = findAssessmentFor_(data, a.assessmentId, '');
   var latest = latestSubmissions_(a.id);
   var dueMs = dateTimeMs_(a.dueAt);
+  var sets = a.sets.length ? setNumbers_(a.id) : {};
   return {
     assignment: a,
     max: col ? col.max : null,
@@ -327,6 +419,7 @@ function adminSubmissions_(session, sectionId, assignmentId) {
         studentId: s.studentId,
         name: [s.lastName, s.firstName].filter(function (x) { return x; }).join(', ') || s.studentId,
         submission: submissionOut_(latest[s.studentId.toLowerCase()]),
+        setNo: sets[s.studentId.toLowerCase()] || null,
         score: score === null || score === undefined || score === '' || isNaN(score) ? null : Number(score)
       };
     }),
@@ -406,6 +499,12 @@ function studentAssignments_(sectionId, me, assessments) {
   var subs = readTable_(tab_(SUBMIT.TAB)).rows;
   var myId = str_(me.studentId).toLowerCase();
   var now = new Date().getTime();
+  var mySets = {};
+  if (list.some(function (a) { return a.sets.length; })) {
+    readTable_(tab_(SUBMIT.SETS_TAB)).rows.forEach(function (r) {
+      if (str_(r['Student ID']).toLowerCase() === myId) mySets[str_(r['Assignment ID'])] = Number(r['Set No']) || 0;
+    });
+  }
   return list.map(function (a) {
     var mine = null;
     subs.forEach(function (r) {
@@ -419,6 +518,7 @@ function studentAssignments_(sectionId, me, assessments) {
     var pastDue = dueMs !== null && now > dueMs;
     return {
       id: a.id, title: a.title, instructions: a.instructions, materialId: a.materialId,
+      sets: a.sets.length, mySet: mySets[a.id] || null,
       dueAt: a.dueAt, allowLate: a.allowLate, pastDue: pastDue,
       canSubmit: !pastDue || a.allowLate,
       submission: submissionOut_(mine),

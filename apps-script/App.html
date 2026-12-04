@@ -1360,7 +1360,7 @@ function openGrader(section, subs, startStudentId, onClose) {
     var sub = st.submission;
     $('#gCard', root).innerHTML =
       '<div class="small muted">' + (idx + 1) + ' of ' + students.length + '</div>' +
-      '<h3 style="margin:2px 0">' + esc(st.name) + '</h3><div class="tiny muted">' + esc(st.studentId) + '</div>' +
+      '<h3 style="margin:2px 0">' + esc(st.name) + '</h3><div class="tiny muted">' + esc(st.studentId) + (st.setNo ? ' · <b>Set ' + st.setNo + '</b>' : '') + '</div>' +
       '<div class="small" style="margin:8px 0">' + (sub ? 'Submitted ' + esc(sub.submittedAt) + (sub.late ? ' <span class="badge gold">late</span>' : '') +
         (sub.fileDeleted ? '<br><span class="muted">File deleted after grading</span>' : '') : '<span class="muted">No submission</span>') + '</div>' +
       '<label class="small" for="gScore"><b>Score</b>' + (max ? ' (out of ' + max + ')' : '') + '</label>' +
@@ -1507,6 +1507,15 @@ function materialsCard(sectionId, list) {
 }
 
 function bindFileButtons(action, root) {
+  $$('[data-my-set]', root || document).forEach(function (b) {
+    b.addEventListener('click', function () {
+      var btn = this;
+      busy(btn, true, 'Opening…');
+      call('student.assignment.set', { sectionId: btn.dataset.section, assignmentId: btn.dataset.mySet })
+        .then(function (res) { busy(btn, false); btn.textContent = 'My problem set (Set ' + res.setNo + ')'; openPdf(res); })
+        .catch(function (err) { busy(btn, false); toast(err.message, 'error'); });
+    });
+  });
   $$('[data-view-file]', root || document).forEach(function (b) {
     b.addEventListener('click', function () {
       var btn = this;
@@ -1736,7 +1745,8 @@ function assignmentsCard(sectionId, list) {
         (sub ? '<div class="tiny muted" style="margin-top:4px">Your file: ' + esc(sub.fileName) + ' · ' + fileSize(sub.size) +
           ' · received ' + esc(sub.submittedAt) + (sub.fileDeleted ? ' · removed after grading' : '') + '</div>' : '') +
         '</div><div class="file-acts">' +
-        (a.materialId ? '<button class="btn sm" data-view-file="' + esc(a.materialId) + '" data-section="' + esc(sectionId) + '">View problem set</button>' : '') +
+        (a.sets ? '<button class="btn sm" data-my-set="' + esc(a.id) + '" data-section="' + esc(sectionId) + '">' + (a.mySet ? 'My problem set (Set ' + a.mySet + ')' : 'Get my problem set') + '</button>'
+          : a.materialId ? '<button class="btn sm" data-view-file="' + esc(a.materialId) + '" data-section="' + esc(sectionId) + '">View problem set</button>' : '') +
         (sub && !sub.fileDeleted ? '<button class="btn sm" data-my-sub="' + esc(a.id) + '">My file</button>' : '') +
         (a.canSubmit ? '<button class="btn sm primary" data-upload="' + esc(a.id) + '">' + (sub ? 'Replace my answer' : '⬆ Upload my answer (PDF)') + '</button>' : '') +
         '</div></div>';
@@ -2503,6 +2513,9 @@ function manageAssignments(section) {
       '<div class="small muted" style="margin:6px 0 4px">or one already in Materials:</div><select id="aMat"><option value="">None</option>' +
       data.materials.map(function (m) { return '<option value="' + esc(m.id) + '">' + esc(m.title) + '</option>'; }).join('') + '</select>' +
       '<span class="hint">An uploaded PDF is also added to Materials (type Problem set), for every section you give this to.</span></div>' +
+      '<div class="field"><label>A different set for each student <span class="faint">(optional)</span></label>' +
+      '<input type="text" id="aSets" placeholder="Link of a Drive folder with Set-01.pdf, Set-02.pdf, …">' +
+      '<span class="hint">Each student gets one of the PDFs in that folder (in name order), kept for good; the Submissions list shows who has which set.</span></div>' +
       '<label class="check"><input type="checkbox" id="aLate"> Accept late submissions (marked late)</label>' +
       columnPicker(data.columns, 'a') + siblingChecks(data.siblings) +
       '<div class="row" style="margin-top:10px"><div class="spacer"></div><button class="btn primary" id="aCreate">Create problem set</button></div></div></details>';
@@ -2511,6 +2524,7 @@ function manageAssignments(section) {
       var c = a.counts;
       return '<div class="file-row"><div class="file-txt"><b>' + esc(a.title) + '</b> ' +
         (a.open ? '' : '<span class="badge grey">Hidden</span> ') + (a.allowLate ? '<span class="badge">late OK</span>' : '') +
+        (a.sets && a.sets.length ? ' <span class="badge">' + a.sets.length + ' sets</span>' : '') +
         '<div class="tiny muted">Due ' + esc(fmtWhen(a.dueAt)) + ' · column “' + esc(a.columnName) + '”</div>' +
         '<div class="small" style="margin-top:3px">' + c.submitted + ' / ' + c.students + ' submitted' + (c.late ? ' (' + c.late + ' late)' : '') +
         ' · ' + c.graded + ' graded · ' + c.files + ' file' + (c.files === 1 ? '' : 's') + ' stored (' + fileSize(c.bytes || 0) + ')</div></div>' +
@@ -2525,7 +2539,8 @@ function manageAssignments(section) {
       var p = {
         title: $('#aTitle', M.body).value.trim(), dueAt: fromLocalInput($('#aDue', M.body).value),
         instructions: $('#aInstr', M.body).value, materialId: $('#aMat', M.body).value,
-        allowLate: $('#aLate', M.body).checked, open: true, column: readColumn(M.body, 'a'), alsoSectionIds: checkedSiblings(M.body)
+        allowLate: $('#aLate', M.body).checked, open: true, column: readColumn(M.body, 'a'), alsoSectionIds: checkedSiblings(M.body),
+        setFolder: $('#aSets', M.body).value.trim()
       };
       if (!p.title) { toast('Give the problem set a title.', 'error'); return; }
       if (!p.dueAt) { toast('Set the due date and time.', 'error'); return; }
@@ -2566,6 +2581,8 @@ function manageAssignments(section) {
       '<div class="field"><label>Problem set</label><select id="eMat"><option value="">None</option>' + data.materials.map(function (m) {
         return '<option value="' + esc(m.id) + '"' + (m.id === a.materialId ? ' selected' : '') + '>' + esc(m.title) + '</option>';
       }).join('') + '</select></div>' +
+      '<div class="field"><label>Per-student sets <span class="faint">(' + (a.sets && a.sets.length ? a.sets.length + ' now' : 'none') + ')</span></label>' +
+      '<input type="text" id="eSets" placeholder="Drive folder link — leave blank to keep the current sets"></div>' +
       '<label class="check"><input type="checkbox" id="eLate"' + (a.allowLate ? ' checked' : '') + '> Accept late submissions</label>' +
       '<label class="check"><input type="checkbox" id="eOpen"' + (a.open ? ' checked' : '') + '> Shown to students</label>' +
       '<div class="row" style="margin-top:12px"><div class="spacer"></div><button class="btn primary" id="eSave">Save</button></div>';
@@ -2574,7 +2591,7 @@ function manageAssignments(section) {
       run('admin.assignment.update', {
         id: a.id, title: $('#eTitle', M.body).value.trim(), dueAt: fromLocalInput($('#eDue', M.body).value),
         instructions: $('#eInstr', M.body).value, materialId: $('#eMat', M.body).value,
-        allowLate: $('#eLate', M.body).checked, open: $('#eOpen', M.body).checked
+        allowLate: $('#eLate', M.body).checked, open: $('#eOpen', M.body).checked, setFolder: $('#eSets', M.body).value.trim()
       }, 'Saved.').then(list);
     });
   }
@@ -2598,7 +2615,8 @@ function manageAssignments(section) {
       '<div class="table-wrap"><table><thead><tr><th>Student</th><th>Submitted</th><th>File</th><th class="num" style="width:120px">Score</th></tr></thead><tbody>' +
       s.students.map(function (st) {
         var sub = st.submission;
-        return '<tr><td>' + esc(st.name) + '<div class="tiny muted">' + esc(st.studentId) + '</div></td>' +
+        return '<tr><td>' + esc(st.name) + '<div class="tiny muted">' + esc(st.studentId) +
+          (st.setNo ? ' · <b>Set ' + st.setNo + '</b>' : '') + '</div></td>' +
           '<td class="small">' + (sub ? esc(sub.submittedAt) + (sub.late ? ' <span class="badge gold">late</span>' : '') : '<span class="muted">—</span>') + '</td>' +
           '<td>' + (sub ? (sub.fileDeleted ? '<span class="tiny muted">deleted after grading</span>'
             : '<button class="btn sm" data-sgrade="' + esc(st.studentId) + '">Grade</button> <button class="btn sm ghost" data-sview="' + esc(st.studentId) + '">View</button> <span class="tiny muted">' + fileSize(sub.size) + '</span>') : '') + '</td>' +
@@ -2873,7 +2891,8 @@ function manageExams(section) {
       (!e.released && e.showScore !== 'IMMEDIATE' ? '<p class="small muted">Students can’t see their scores yet. “Release scores” puts them in the gradebook column and shows them to students.</p>' : '') +
       '<div class="table-wrap"><table><thead><tr><th>Student</th><th>Status</th><th class="num">Score</th><th>Submitted</th><th class="num" title="Times the student switched apps or tabs, or left full screen">Left exam</th><th></th></tr></thead><tbody>' +
       r.students.map(function (st) {
-        return '<tr><td>' + esc(st.name) + '<div class="tiny muted">' + esc(st.studentId) + '</div></td>' +
+        return '<tr><td>' + esc(st.name) + '<div class="tiny muted">' + esc(st.studentId) +
+          (st.setNo ? ' · <b>Set ' + st.setNo + '</b>' : '') + '</div></td>' +
           '<td>' + (label[st.status] || '') + (st.status === 'in_progress' ? ' <span class="tiny muted">until ' + esc(st.deadline) + '</span>' : '') + '</td>' +
           '<td class="num">' + (st.score === null ? '—' : '<b>' + st.score + '</b> / ' + st.items) + '</td>' +
           '<td class="small">' + esc(st.submittedAt || '') + '</td>' +

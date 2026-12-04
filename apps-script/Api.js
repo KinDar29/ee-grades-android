@@ -116,6 +116,8 @@ function route_(action, p, token) {
       return studentClass_(requireSession_(token), p.sectionId);
     case 'student.assignment.submit':
       return submitAssignment_(requireSession_(token, 'student'), p);
+    case 'student.assignment.set':
+      return studentSetFile_(requireSession_(token, 'student'), p);
     case 'student.submission':
       return getSubmissionFile_(requireSession_(token, 'student'), p.sectionId, p.assignmentId, '');
     case 'student.exam.start':
