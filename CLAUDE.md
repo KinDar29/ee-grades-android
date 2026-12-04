@@ -657,7 +657,7 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   into the editor — editor files were first checked to be identical to the
   repo's previous version. `tmpCheckMessages()` (temporary, removed) ran in
   the editor: placeholders OK, Messages tab read OK, mail quota 1500.
-- **2026-12-04** — (not deployed yet) Learning space (Units → topics →
+- **2026-12-04 20:31** — Portal deployment version 38: Learning space (Units → topics →
   Lectures / Activities / Exercises) on the student class page and "👁 View as
   student" preview for the admin (`Learn.js`, `studentClassView_` split out of
   `studentClass_`, `getMaterialFile_` allows the preview session). Data:
