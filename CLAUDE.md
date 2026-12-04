@@ -677,7 +677,7 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   Owner: no laboratory in the learning space — the 10 experiment rows
   (Kind LAB) are kept but set Visible = FALSE, so only the 23 lecture topics
   show. Set Visible back to TRUE to bring one back.
-- **2026-12-04 21:10** — (not deployed yet) Learning-space content: lectures
+- **2026-12-04 21:07** — Portal deployment version 39: learning-space content: lectures
   and exercises from master tab **LessonItems** shown inside the portal
   (sandboxed frame); Activities are no longer shown (owner's choice); an
   item page's prev/next follow the Order column across lectures and
@@ -696,3 +696,6 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   Tested in Chromium: no KaTeX errors over 20 random sets per lecture;
   each exercise checked 15 random circuits with the right answers (all ✓)
   and a 180°-off answer (hint shown); frame sandboxed, height follows.
+  Verified after deploying with a temporary read-only editor function
+  (removed): BSEE 2-B outline → Unit I A has 2 lectures + 2 exercises, and
+  all four Drive files are read by `learnItem_`.
