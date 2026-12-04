@@ -139,13 +139,37 @@ function learnItem_(sectionId, itemId) {
   });
   if (!lessonOk) throw new Error('This item is not available.');
   if (!it.fileId) throw new Error('This item has no content yet.');
-  var cache = CacheService.getScriptCache(), key = 'learnhtml:' + it.fileId;
-  var html = cache.get(key);
-  if (!html) {
-    html = DriveApp.getFileById(it.fileId).getBlob().getDataAsString('UTF-8');
-    if (html.length < 95000) { try { cache.put(key, html, LEARN.CACHE_SEC); } catch (e) {} }
-  }
+  var html = learnHtmlCached_(it.fileId);
   return { id: it.id, lessonId: it.lessonId, type: it.type, title: it.title, summary: it.summary, html: html };
+}
+
+/**
+ * A lecture file's HTML, from CacheService when possible. Pages can be ~500 KB
+ * and one cache value holds 100 KB, so the text is stored in pieces of 30 000
+ * characters (≤ 90 KB even if every character takes 3 bytes) plus a count.
+ */
+function learnHtmlCached_(fileId) {
+  var cache = CacheService.getScriptCache(), base = 'learnhtml:' + fileId;
+  try {
+    var n = Number(cache.get(base + ':n')) || 0;
+    if (n) {
+      var keys = [];
+      for (var i = 0; i < n; i++) keys.push(base + ':' + i);
+      var got = cache.getAll(keys), parts = [];
+      for (var j = 0; j < n; j++) { if (got[keys[j]] == null) { parts = null; break; } parts.push(got[keys[j]]); }
+      if (parts) return parts.join('');
+    }
+  } catch (e) { /* fall through to Drive */ }
+  var html = DriveApp.getFileById(fileId).getBlob().getDataAsString('UTF-8');
+  try {
+    var size = 30000, put = {}, count = Math.ceil(html.length / size) || 1;
+    for (var k = 0; k < count; k++) put[base + ':' + k] = html.substr(k * size, size);
+    if (count <= 40) {
+      cache.putAll(put, LEARN.CACHE_SEC);
+      cache.put(base + ':n', String(count), LEARN.CACHE_SEC);
+    }
+  } catch (e) { /* too big for the cache today: read from Drive next time */ }
+  return html;
 }
 
 function studentLearnItem_(session, sectionId, itemId) {

@@ -405,6 +405,7 @@ function studentClassView_(data, me, s, studentId) {
   });
 
   var section = data.section;
+  var mats = materialsFor_(section.id, true);
   return {
     section: {
       id: section.id, name: section.name,
@@ -413,10 +414,11 @@ function studentClassView_(data, me, s, studentId) {
       instructor: section.instructor, schedule: section.schedule, room: section.room
     },
     survey: surveyForStudent_(section, studentId),
-    materials: materialsFor_(section.id, true),
+    materials: mats,
     assignments: studentAssignments_(section.id, me, data.assessments),
     exams: studentExams_(section.id, me.studentId, data.assessments, me.scores),
-    files: courseFilesFor_(section.id, true),
+    // the older list for app 1.2.0, from the same read (was a second read of the tab)
+    files: mats.map(function (m) { return { kind: m.id, label: m.title, name: m.name, size: m.size, uploaded: m.uploaded }; }),
     items: items,
     classSize: data.roster.length,
     grade: bool_(s['SHOW_RUNNING_GRADE']) ? grade : {
