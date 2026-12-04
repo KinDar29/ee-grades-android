@@ -699,3 +699,24 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   Verified after deploying with a temporary read-only editor function
   (removed): BSEE 2-B outline → Unit I A has 2 lectures + 2 exercises, and
   all four Drive files are read by `learnItem_`.
+- **2026-12-04 21:25** — Data only (live at once, no deployment needed):
+  EE124 Unit I learning content renumbered — inside a topic, items are
+  numbered **1, 2, 3** (A, B, … are the topic letters). Topic A: Lecture 1
+  Nodal (`1L7BvM9KUtt5gTFT4ESBCc9b4O134cDZK`), Exercise 1
+  (`12A6xfpYnyqQbXMu9ShFslsQdxWAyBlBX`), Lecture 2 Mesh
+  (`11G-036VYQuswwpAioBVT-HsjQ_Px5l4J`), Exercise 2
+  (`1SbW1zS99-xjuY0nTCLpMvKxonk_Zl-6T`). Topic B (Superposition, Thévenin,
+  Norton) on the same T-network: Lecture 1 Superposition
+  (`1g4tUh8se8BscdrD80rYrS571FnCY9rm0`; V2 off → I′, V1 off → I″, sum),
+  Exercise 1 (`18dDAsn2OgQFUeZ4OFM7h-vNbIH9rIe1O`: I1′ I2′ I3′ I1″ I2″
+  I3″ I1 I2 I3), Lecture 2 Thévenin (`1dkAj2xN-yi4Pi3YKA75Je861wxKvf_cq`;
+  Z3 = load, Vth = V1 − I·Z1, Zth = Z1∥Z2), Exercise 2
+  (`12yK7t2KPPZpbYzFsu0mT8fvOnK98hw-r`: Vth Zth I3 Va), Lecture 3 Norton
+  (`1M0EQBsCF4Ga473abaxS5C0LEsoMGmYuH`; IN = V1/Z1 + V2/Z2, ZN = Zth,
+  current divider), Exercise 3 (`1CuggMb2o2ypsmQy4zgzn7sKE70JLsvAk`: IN
+  ZN I3 Va). LessonItems rows 2–11, Order 1–4 (A) and 1–6 (B); the old four
+  files are in Drive's trash. No power in any of them (owner). Checked: 500
+  random circuits — superposition sums, Thévenin and Norton I3 equal the
+  nodal/mesh results (max relative difference 4e-15); every page renders
+  with no KaTeX errors; each exercise marks the right answers ✓ on 15
+  random circuits.
