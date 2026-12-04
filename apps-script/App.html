@@ -783,6 +783,8 @@ function fillLearnCard(sectionId) {
       return '<details class="learn-unit"><summary><span class="u-no">Unit ' + esc(u.roman) + '</span>' +
         '<span class="u-title">' + esc(u.title) + '</span><span class="small muted">' + u.topics.length + ' topic' + (u.topics.length === 1 ? '' : 's') + '</span></summary>' +
         '<div class="learn-topics">' + u.topics.map(function (t) {
+          if (t.kind === 'SUPP') return '<button class="learn-topic learn-supp" data-topic="' + esc(t.id) + '" data-unit="' + u.no + '">' +
+            '<span class="t-no">📝</span><span class="t-title">' + esc(t.title) + '</span><span class="chev">›</span></button>';
           return '<button class="learn-topic" data-topic="' + esc(t.id) + '" data-unit="' + u.no + '">' +
             '<span class="t-no">' + esc(t.no) + '</span><span class="t-title">' + esc(t.title) + '</span>' +
             (t.kind === 'LAB' ? '<span class="badge">Laboratory</span>' : '') + '<span class="chev">›</span></button>';
@@ -803,7 +805,7 @@ function fillLearnCard(sectionId) {
 function learnCrumbs(d, unit, topic, item) {
   var parts = ['<button class="crumb" data-crumb="class">' + esc(d.section.subjectCode || d.section.subjectTitle) + ' · ' + esc(d.section.name) + '</button>'];
   if (unit) parts.push(topic ? '<button class="crumb" data-crumb="unit">Unit ' + esc(unit.roman) + '</button>' : '<span>Unit ' + esc(unit.roman) + '</span>');
-  if (topic) parts.push(item ? '<button class="crumb" data-crumb="topic">' + esc(topic.title) + '</button>' : '<span>' + esc(topic.title) + '</span>');
+  if (topic && !(item && topic.kind === 'SUPP')) parts.push(item ? '<button class="crumb" data-crumb="topic">' + esc(topic.title) + '</button>' : '<span>' + esc(topic.title) + '</span>');
   if (item) parts.push('<span>' + esc(item.title) + '</span>');
   return '<div class="crumbs">' + parts.join('<span class="sep">›</span>') + '</div>';
 }
@@ -825,6 +827,8 @@ function renderLearnUnit(sectionId, unitNo) {
       '<div class="card"><div class="card-body"><div class="small muted">Unit ' + esc(u.roman) + '</div>' +
       '<h2 style="font-size:20px;margin:2px 0 0">' + esc(u.title) + '</h2></div></div>' +
       '<div class="learn-grid">' + u.topics.map(function (t) {
+        if (t.kind === 'SUPP') return '<button class="learn-tile learn-supp" data-topic="' + esc(t.id) + '"><div class="t-no">📝 End of Unit ' + esc(u.roman) + '</div>' +
+          '<div class="t-title">' + esc(t.title) + '</div><div class="small muted" style="margin-top:6px">Multiple choice · answers hidden until you click</div></button>';
         return '<button class="learn-tile" data-topic="' + esc(t.id) + '"><div class="t-no">' + esc(t.no) +
           (t.kind === 'LAB' ? ' · Laboratory' : '') + '</div><div class="t-title">' + esc(t.title) + '</div>' +
           '<div class="row" style="gap:6px;margin-top:8px">' + ((t.videos || []).length ? '<span class="badge">▶ Videos</span>' : '') + '<span class="badge">Lectures</span><span class="badge">Exercises</span></div>' +
@@ -846,6 +850,8 @@ function renderLearnTopic(sectionId, unitNo, topicId) {
     var u = d.units.filter(function (x) { return x.no === unitNo; })[0];
     var t = u && u.topics.filter(function (x) { return x.id === topicId; })[0];
     if (!t) throw new Error('This topic is not available.');
+    var supp = t.kind === 'SUPP' && [].concat(t.exercises || [], t.lectures || [])[0];
+    if (supp) { renderLearnItem(sectionId, unitNo, topicId, supp.id); return; }
     var idx = u.topics.indexOf(t), prev = u.topics[idx - 1], next = u.topics[idx + 1];
     var group = function (icon, title, list, emptyText) {
       return '<div class="card"><div class="card-head"><h3>' + icon + ' ' + esc(title) + '</h3></div><div class="card-body">' +
@@ -943,7 +949,8 @@ function renderLearnItem(sectionId, unitNo, topicId, itemId) {
       '<div class="row" style="margin-top:10px">' +
         (prev ? '<button class="btn ghost sm" data-item="' + esc(prev.id) + '">← ' + esc(prev.title) + '</button>' : '') +
         '<div class="spacer"></div>' +
-        '<button class="btn ghost sm" data-crumb="topic">Back to the topic</button>' +
+        (t.kind === 'SUPP' ? '<button class="btn ghost sm" data-crumb="unit">Back to Unit ' + esc(u.roman) + '</button>'
+          : '<button class="btn ghost sm" data-crumb="topic">Back to the topic</button>') +
         (next ? '<button class="btn ghost sm" data-item="' + esc(next.id) + '">' + esc(next.title) + ' →</button>' : '') +
       '</div>');
     var html = String(it.html || '');

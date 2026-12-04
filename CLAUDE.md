@@ -284,6 +284,10 @@ change log at the bottom for every change you ship.
   youtube-nocookie player only after a click, `learnVideoHtml` /
   `playLearnVideo`, referrerpolicy strict-origin-when-cross-origin);
   `learnItem_` refuses VIDEO rows (nothing to read from Drive).
+  Lessons Kind **SUPP** = the unit's last entry "Supplementary Problems
+  (Board Exam Problems)" (Order 99, no topic letter): shown with 📝 at the
+  end of the unit list / a dashed tile on the unit page, and it opens its
+  first item directly (no topic page; crumbs and "Back to Unit" skip it).
   Lecture files may load libraries from cdnjs (KaTeX 0.16.9). To change a
   lecture, replace the Drive file's content (cache clears in 10 min).
   `student.learn` (enrolled only), `learnOutline_`. EE124's outline seeded
@@ -738,3 +742,23 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   for Unit VI on the channel. Verified after deploying with a temporary
   read-only editor function (removed): the live outline has all 26 videos
   under the right topics.
+- **2026-12-04 23:00** — Portal deployment version 41 (owner: "deploy it directly"):
+  Lessons Kind SUPP. Data: EE124 Units I–VI each end with "Supplementary
+  Problems (Board Exam Problems)" (Lessons rows 35–40, LessonItems 38–43,
+  Drive root → Lectures, "EE124 Unit … - Supplementary Problems (Board
+  Exam).html"): multiple choice, answer + short solution hidden behind
+  "Show answer" (and "Show all answers"); nothing saved. 194 problems —
+  I 35, II 30, III 48, IV 5, V 47, VI 29, VII none found. Sources (owner's
+  Drive › REVIEWER): "Past Board Exam Problems in EE (all-in-one).pdf"
+  (AC circuits, electromagnetism, transformers, power systems — no answer
+  key, so every answer was worked out and checked against the choices;
+  items whose given choices don't contain the correct result, or whose text
+  was garbled/ambiguous, were left out, and two duplicates dropped),
+  "August 2024 EE/REE compilation", "ee-april-2023", "EE-ACTUAL-BOARD-
+  EXAMS-2014-2019" (only the part the connector could read) and the
+  "EE_April_2019" .quiz files (one key there was wrong — 0.04 pu → 25×, not
+  16× — corrected). Not used: pure waveform/rms/harmonics items (EE121
+  material), scanned PDFs (EE-SEPT-2021, EE-sept-2022: OCR unreadable),
+  files over 10 MB (EE 2019, REE EE 2018), refresher/pre-board quizzes and
+  review-centre handouts (not board exams). Problem text stays out of this
+  public repo.
