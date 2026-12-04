@@ -665,6 +665,15 @@ html:fullscreen, html:-webkit-full-screen { background: var(--bg); overflow: aut
 .learn-tile:hover { border-color: var(--green-600); }
 .learn-tile .t-no { font-size: 12px; color: var(--muted); font-weight: 600; }
 .learn-tile .t-title { font-weight: 700; margin-top: 2px; }
+.learn-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; margin-bottom: 6px; text-align: left;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: inherit; font: inherit; cursor: pointer; }
+.learn-item:hover { border-color: var(--green-600); }
+.learn-item .i-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.learn-item .chev { color: var(--muted); }
+.learn-frame-wrap { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: #fff; }
+.learn-frame { display: block; width: 100%; height: 70vh; border: 0; background: transparent; }
+.learn-frame-wrap:fullscreen { overflow: auto; border-radius: 0; padding: 16px; }
+@media (prefers-color-scheme: dark) { .learn-frame-wrap { background: #121815; } }
 .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; font-size: 13.5px; }
 .crumbs .crumb { border: 0; background: none; color: var(--green-600); font: inherit; cursor: pointer; padding: 0; }
 .crumbs .sep { color: var(--muted); }

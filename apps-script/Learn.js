@@ -7,8 +7,15 @@
  *  grouped into units (Unit No + Unit Title). The student class page lists the
  *  units as collapsible rows; a unit opens its own page with its topics, and a
  *  topic opens a page with its Lectures, Activities and Exercises.
- *  The outline is per SUBJECT (every section of EE124 shares it). Content per
- *  topic comes in a later step; for now each topic's three groups are empty.
+ *  The outline is per SUBJECT (every section of EE124 shares it).
+ *
+ *  CONTENT: master tab "LessonItems", one row per lecture / activity /
+ *  exercise: Item ID · Lesson ID · Type (LECTURE | ACTIVITY | EXERCISE) ·
+ *  Title · Summary · File ID · Order · Visible. File ID is a self-contained
+ *  HTML file in Drive (root → "Lectures"); the page shows it inside a
+ *  sandboxed frame (scripts run, but it can't reach the portal page or the
+ *  student's sign-in), so a lecture can have its own figures, equations and
+ *  "try new values" buttons.
  *
  *  Lessons columns: Lesson ID · Subject ID · Unit No · Unit Title · Topic No ·
  *  Topic Title · Kind (TOPIC | LAB) · Order · Visible (FALSE hides a row).
@@ -22,11 +29,15 @@
  * ============================================================================
  */
 
-var LEARN = { TAB: 'Lessons' };
+var LEARN = { TAB: 'Lessons', ITEMS: 'LessonItems', CACHE_SEC: 600 };
 
 SCHEMA[LEARN.TAB] = [
   'Lesson ID', 'Subject ID', 'Unit No', 'Unit Title', 'Topic No', 'Topic Title',
   'Kind', 'Order', 'Visible'
+];
+
+SCHEMA[LEARN.ITEMS] = [
+  'Item ID', 'Lesson ID', 'Type', 'Title', 'Summary', 'File ID', 'Order', 'Visible'
 ];
 
 /** A stand-in student for the preview: enrolled nowhere, no scores, never saved. */
@@ -43,7 +54,7 @@ var ROMAN_ = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', '
 function learnOutline_(subjectId) {
   var sh = master_().getSheetByName(LEARN.TAB);
   if (!sh) return [];
-  var units = {}, order = [];
+  var units = {}, order = [], byLesson = {};
   readTable_(sh).rows.forEach(function (r) {
     if (str_(r['Subject ID']) !== str_(subjectId)) return;
     if (str_(r['Visible']) && !bool_(r['Visible'])) return;
@@ -55,9 +66,19 @@ function learnOutline_(subjectId) {
     units[no].topics.push({
       id: str_(r['Lesson ID']), no: str_(r['Topic No']), title: str_(r['Topic Title']),
       kind: str_(r['Kind']).toUpperCase() || 'TOPIC', order: Number(r['Order']) || 0,
-      // filled in a later step: lectures, activities, exercises posted per topic
       lectures: [], activities: [], exercises: []
     });
+    byLesson[str_(r['Lesson ID'])] = units[no].topics[units[no].topics.length - 1];
+  });
+  learnItemRows_().forEach(function (it) {
+    var t = byLesson[it.lessonId];
+    if (!t) return;
+    var list = { LECTURE: t.lectures, ACTIVITY: t.activities, EXERCISE: t.exercises }[it.type];
+    if (list) list.push({ id: it.id, title: it.title, summary: it.summary, order: it.order });
+  });
+  var byOrder = function (a, b) { return a.order - b.order; };
+  Object.keys(byLesson).forEach(function (k) {
+    byLesson[k].lectures.sort(byOrder); byLesson[k].activities.sort(byOrder); byLesson[k].exercises.sort(byOrder);
   });
   order.sort(function (a, b) { return a - b; });
   return order.map(function (no) {
@@ -81,6 +102,50 @@ function studentLearn_(session, sectionId) {
   var enrolled = enrollmentsForStudent_(me).some(function (en) { return en.sectionId === sid; });
   if (!enrolled) throw new Error('You are not enrolled in this class.');
   return learnFor_(sid);
+}
+
+/* ------------------------------- content -------------------------------- */
+
+/** Visible LessonItems rows (lectures, activities, exercises). */
+function learnItemRows_() {
+  var sh = master_().getSheetByName(LEARN.ITEMS);
+  if (!sh) return [];
+  var out = [];
+  readTable_(sh).rows.forEach(function (r) {
+    if (!str_(r['Item ID']) || (str_(r['Visible']) && !bool_(r['Visible']))) return;
+    out.push({
+      id: str_(r['Item ID']), lessonId: str_(r['Lesson ID']), type: str_(r['Type']).toUpperCase(),
+      title: str_(r['Title']), summary: str_(r['Summary']), fileId: str_(r['File ID']), order: Number(r['Order']) || 0
+    });
+  });
+  return out;
+}
+
+/** One lecture / activity / exercise of the class's subject, with its HTML. */
+function learnItem_(sectionId, itemId) {
+  var sec = getSectionRecord_(sectionId);
+  var it = learnItemRows_().filter(function (x) { return x.id === str_(itemId); })[0];
+  if (!it) throw new Error('This item is not available.');
+  var lessonOk = false;
+  learnOutline_(sec.subjectId).forEach(function (u) {
+    u.topics.forEach(function (t) { if (t.id === it.lessonId) lessonOk = true; });
+  });
+  if (!lessonOk) throw new Error('This item is not available.');
+  if (!it.fileId) throw new Error('This item has no content yet.');
+  var cache = CacheService.getScriptCache(), key = 'learnhtml:' + it.fileId;
+  var html = cache.get(key);
+  if (!html) {
+    html = DriveApp.getFileById(it.fileId).getBlob().getDataAsString('UTF-8');
+    if (html.length < 95000) { try { cache.put(key, html, LEARN.CACHE_SEC); } catch (e) {} }
+  }
+  return { id: it.id, lessonId: it.lessonId, type: it.type, title: it.title, summary: it.summary, html: html };
+}
+
+function studentLearnItem_(session, sectionId, itemId) {
+  var me = String(session.id).toLowerCase(), sid = str_(sectionId);
+  var enrolled = enrollmentsForStudent_(me).some(function (en) { return en.sectionId === sid; });
+  if (!enrolled) throw new Error('You are not enrolled in this class.');
+  return learnItem_(sid, itemId);
 }
 
 /* -------------------------------- preview ------------------------------- */

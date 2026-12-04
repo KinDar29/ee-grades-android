@@ -715,6 +715,7 @@ var PREVIEW_READS = {
   'student.home': 'admin.preview.home',
   'student.class': 'admin.preview.class',
   'student.learn': 'admin.preview.learn',
+  'student.learn.item': 'admin.preview.learn.item',
   'student.material': 'admin.preview.material',
   'student.file': 'admin.preview.material'
 };
@@ -755,7 +756,8 @@ function exitPreview() {
 
 /* ============================== LEARNING SPACE ============================= */
 /*
- * Units → topics → (Lectures · Activities · Exercises), per subject (Learn.js).
+ * Units → topics → (Lectures · Exercises), per subject (Learn.js). Activities are
+ * not shown (owner's choice); prev/next on an item page follow the Order column.
  * The class page shows the units as collapsible rows; "Open Unit I" gives the
  * unit its own page, and a topic opens its own page.
  */
@@ -765,7 +767,7 @@ function loadLearn(sectionId, fresh) {
   return call('student.learn', { sectionId: sectionId }).then(function (d) { S.learn[sectionId] = d; return d; });
 }
 function learnCountText(t) {
-  var n = (t.lectures || []).length + (t.activities || []).length + (t.exercises || []).length;
+  var n = (t.lectures || []).length + (t.exercises || []).length;
   return n ? n + ' item' + (n === 1 ? '' : 's') : 'Nothing posted yet';
 }
 function learnCardHtml() {
@@ -798,16 +800,18 @@ function fillLearnCard(sectionId) {
     if (box) box.innerHTML = '<div class="alert error"><span class="ic">!</span><div>' + esc(err.message) + '</div></div>';
   });
 }
-function learnCrumbs(d, unit, topic) {
+function learnCrumbs(d, unit, topic, item) {
   var parts = ['<button class="crumb" data-crumb="class">' + esc(d.section.subjectCode || d.section.subjectTitle) + ' · ' + esc(d.section.name) + '</button>'];
   if (unit) parts.push(topic ? '<button class="crumb" data-crumb="unit">Unit ' + esc(unit.roman) + '</button>' : '<span>Unit ' + esc(unit.roman) + '</span>');
-  if (topic) parts.push('<span>' + esc(topic.title) + '</span>');
+  if (topic) parts.push(item ? '<button class="crumb" data-crumb="topic">' + esc(topic.title) + '</button>' : '<span>' + esc(topic.title) + '</span>');
+  if (item) parts.push('<span>' + esc(item.title) + '</span>');
   return '<div class="crumbs">' + parts.join('<span class="sep">›</span>') + '</div>';
 }
-function bindCrumbs(sectionId, unitNo) {
+function bindCrumbs(sectionId, unitNo, topicId) {
   $$('[data-crumb]').forEach(function (b) {
     b.addEventListener('click', function () {
       if (this.dataset.crumb === 'class') renderStudentClass(sectionId);
+      else if (this.dataset.crumb === 'topic') renderLearnTopic(sectionId, unitNo, topicId);
       else renderLearnUnit(sectionId, unitNo);
     });
   });
@@ -823,7 +827,7 @@ function renderLearnUnit(sectionId, unitNo) {
       '<div class="learn-grid">' + u.topics.map(function (t) {
         return '<button class="learn-tile" data-topic="' + esc(t.id) + '"><div class="t-no">' + esc(t.no) +
           (t.kind === 'LAB' ? ' · Laboratory' : '') + '</div><div class="t-title">' + esc(t.title) + '</div>' +
-          '<div class="row" style="gap:6px;margin-top:8px"><span class="badge">Lectures</span><span class="badge">Activities</span><span class="badge">Exercises</span></div>' +
+          '<div class="row" style="gap:6px;margin-top:8px"><span class="badge">Lectures</span><span class="badge">Exercises</span></div>' +
           '<div class="small muted" style="margin-top:6px">' + esc(learnCountText(t)) + '</div></button>';
       }).join('') + '</div>';
     setContent(html);
@@ -845,14 +849,16 @@ function renderLearnTopic(sectionId, unitNo, topicId) {
     var idx = u.topics.indexOf(t), prev = u.topics[idx - 1], next = u.topics[idx + 1];
     var group = function (icon, title, list, emptyText) {
       return '<div class="card"><div class="card-head"><h3>' + icon + ' ' + esc(title) + '</h3></div><div class="card-body">' +
-        (list.length ? list.map(function (it) { return '<div class="learn-item">' + esc(it.title || '') + '</div>'; }).join('')
+        (list.length ? list.map(function (it) {
+          return '<button class="learn-item" data-item="' + esc(it.id) + '"><span class="i-ic">' + icon + '</span><span class="i-text"><b>' + esc(it.title || '') + '</b>' +
+            (it.summary ? '<span class="small muted">' + esc(it.summary) + '</span>' : '') + '</span><span class="chev">›</span></button>';
+        }).join('')
           : '<p class="small muted" style="margin:0">' + esc(emptyText) + '</p>') + '</div></div>';
     };
     var html = learnCrumbs(d, u, t) +
       '<div class="card"><div class="card-body"><div class="small muted">Unit ' + esc(u.roman) + ' · ' + esc(u.title) + '</div>' +
       '<h2 style="font-size:20px;margin:2px 0 0">' + esc(t.no) + (t.no ? '. ' : '') + esc(t.title) + '</h2></div></div>' +
       group('🎓', 'Lectures', t.lectures || [], 'No lecture posted yet.') +
-      group('🧩', 'Activities', t.activities || [], 'No activity posted yet.') +
       group('✏️', 'Exercises', t.exercises || [], 'No exercise posted yet.') +
       '<div class="row" style="margin-top:6px">' +
         (prev ? '<button class="btn ghost sm" data-topic="' + esc(prev.id) + '">← ' + esc(prev.title) + '</button>' : '') +
@@ -862,9 +868,71 @@ function renderLearnTopic(sectionId, unitNo, topicId) {
     setContent(html);
     bindCrumbs(sectionId, unitNo);
     $('#content').addEventListener('click', function (e) {
+      var it = e.target.closest('[data-item]');
+      if (it) { renderLearnItem(sectionId, unitNo, topicId, it.dataset.item); return; }
       var b = e.target.closest('[data-topic]');
       if (b) renderLearnTopic(sectionId, unitNo, b.dataset.topic);
     });
+  }).catch(function (err) {
+    setContent('<div class="alert error"><span class="ic">!</span><div>' + esc(err.message) + '</div></div>');
+  });
+}
+
+/*
+ * A lecture / activity / exercise: its own HTML (from Drive) inside a sandboxed
+ * frame — its scripts run, but it has no access to this page or the sign-in.
+ * A small script added at the end reports the height, so the frame never scrolls.
+ */
+var LEARN_FRAME_SIZER = '<script>(function(){var l=0;function s(){var h=Math.ceil(document.documentElement.scrollHeight);' +
+  'if(h!==l){l=h;parent.postMessage({eeLearnHeight:h},"*");}}addEventListener("load",s);' +
+  'if(window.ResizeObserver)new ResizeObserver(s).observe(document.body||document.documentElement);setInterval(s,1000);s();})();<\/script>';
+window.addEventListener('message', function (e) {
+  var f = document.getElementById('learnFrame');
+  if (!f || e.source !== f.contentWindow || !e.data || typeof e.data.eeLearnHeight !== 'number') return;
+  f.style.height = Math.max(200, Math.min(e.data.eeLearnHeight + 4, 60000)) + 'px';
+});
+function renderLearnItem(sectionId, unitNo, topicId, itemId) {
+  loading('Opening…');
+  var d;
+  loadLearn(sectionId).then(function (x) {
+    d = x;
+    return call('student.learn.item', { sectionId: sectionId, itemId: itemId });
+  }).then(function (it) {
+    var u = d.units.filter(function (x) { return x.no === unitNo; })[0];
+    var t = u && u.topics.filter(function (x) { return x.id === topicId; })[0];
+    if (!t) throw new Error('This topic is not available.');
+    var kind = { LECTURE: '🎓 Lecture', ACTIVITY: '🧩 Activity', EXERCISE: '✏️ Exercise' }[it.type] || '';
+    var all = [].concat(t.lectures || [], t.exercises || []).sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+    var idx = -1;
+    all.forEach(function (x, i) { if (x.id === it.id) idx = i; });
+    var prev = idx > 0 ? all[idx - 1] : null, next = idx >= 0 ? all[idx + 1] : null;
+    setContent(learnCrumbs(d, u, t, it) +
+      '<div class="card"><div class="card-body row" style="align-items:center;gap:10px">' +
+        '<div style="flex:1;min-width:0"><div class="small muted">' + esc(kind) + ' · ' + esc(t.no) + (t.no ? '. ' : '') + esc(t.title) + '</div>' +
+        '<h2 style="font-size:20px;margin:2px 0 0">' + esc(it.title) + '</h2></div>' +
+        '<button class="btn sm ghost" id="learnFull">⛶ Full screen</button></div></div>' +
+      '<div class="learn-frame-wrap" id="learnFrameWrap"><iframe id="learnFrame" class="learn-frame" title="' + esc(it.title) + '"' +
+        ' sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe></div>' +
+      '<div class="row" style="margin-top:10px">' +
+        (prev ? '<button class="btn ghost sm" data-item="' + esc(prev.id) + '">← ' + esc(prev.title) + '</button>' : '') +
+        '<div class="spacer"></div>' +
+        '<button class="btn ghost sm" data-crumb="topic">Back to the topic</button>' +
+        (next ? '<button class="btn ghost sm" data-item="' + esc(next.id) + '">' + esc(next.title) + ' →</button>' : '') +
+      '</div>');
+    var html = String(it.html || '');
+    html = /<\/body>/i.test(html) ? html.replace(/<\/body>(?![\s\S]*<\/body>)/i, function () { return LEARN_FRAME_SIZER + '</body>'; }) : html + LEARN_FRAME_SIZER;
+    $('#learnFrame').srcdoc = html;
+    bindCrumbs(sectionId, unitNo, topicId);
+    $('#learnFull').addEventListener('click', function () {
+      var w = $('#learnFrameWrap');
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (w.requestFullscreen) w.requestFullscreen().catch(function () {});
+    });
+    $('#content').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-item]');
+      if (b) renderLearnItem(sectionId, unitNo, topicId, b.dataset.item);
+    });
+    window.scrollTo(0, 0);
   }).catch(function (err) {
     setContent('<div class="alert error"><span class="ic">!</span><div>' + esc(err.message) + '</div></div>');
   });
