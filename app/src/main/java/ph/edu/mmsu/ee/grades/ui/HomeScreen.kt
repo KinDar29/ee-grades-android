@@ -32,6 +32,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +64,11 @@ fun HomeScreen(
         allClasses
     } else {
         allClasses.filter { it.semesterId == vm.semesterFilter }
+    }
+
+    var newVersion by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        newVersion = ph.edu.mmsu.ee.grades.data.UpdateCheck.newerVersion(ph.edu.mmsu.ee.grades.BuildConfig.VERSION_NAME)
     }
 
     Scaffold(
@@ -110,6 +117,10 @@ fun HomeScreen(
                 ) {
                     item {
                         ProfileHeader(profile ?: home.profile)
+                    }
+
+                    newVersion?.let { v ->
+                        item { UpdateBanner(v) }
                     }
 
                     if (home.announcement.isNotBlank()) {
@@ -278,6 +289,41 @@ private fun ClassCard(klass: ClassSummary, onClick: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
+    }
+}
+
+
+/** "A new version is out" with a button that downloads the APK in the browser. */
+@Composable
+private fun UpdateBanner(version: String) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Surface(
+        color = MaterialTheme.colorScheme.primaryContainer,
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Text(
+                "Update available: version $version",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+            Text(
+                "Download it and install it over this app. You stay signed in.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+            androidx.compose.foundation.layout.Spacer(Modifier.padding(top = 8.dp))
+            androidx.compose.material3.Button(onClick = {
+                runCatching {
+                    context.startActivity(
+                        android.content.Intent(android.content.Intent.ACTION_VIEW,
+                            android.net.Uri.parse(ph.edu.mmsu.ee.grades.data.UpdateCheck.DOWNLOAD_URL))
+                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }
+            }) { Text("Download update") }
         }
     }
 }

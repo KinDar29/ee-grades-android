@@ -387,6 +387,9 @@ Rules that matter:
   View mine → `student.submission`, score when published) and **Materials**
   (`materials`, grouped by week/unit; falls back to `files`). Exams stay
   portal-only.
+- From 1.3.1 the student home shows "Update available: version X" with a
+  Download button (`data/UpdateCheck.kt`: HEAD on `/releases/latest`, reads the
+  redirect's `/tag/vX` — no GitHub API rate limit; once per app start).
 - E-mail gate: `ApiClient` reads `mustVerifyEmail` from any error and sets
   `SessionSignals.emailNeeded`; `AppViewModel` then switches to
   `AuthPhase.MustVerifyEmail` → `ConfirmEmailScreen` (`account.email.send` /
@@ -880,3 +883,6 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   writes and token changes clear the copies; `learnHtmlCached_` in Node with
   a 100 KB-per-value cache stub: 640 000-char page → 22 pieces, second read
   without Drive.
+- **2026-12-05 07:40** — App **1.3.1** (versionCode 5): "Update available"
+  banner on the student home, so later releases reach students without a
+  message. Debug build passed CI.
