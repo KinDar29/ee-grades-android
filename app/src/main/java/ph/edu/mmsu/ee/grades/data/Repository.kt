@@ -178,6 +178,7 @@ class Repository(
 
     suspend fun signOut() {
         SessionSignals.emailNeeded.value = false
+        synchronized(itemCache) { itemCache.clear() }
         store.clearAll()
     }
 
@@ -216,15 +217,28 @@ class Repository(
      * other app can reach, and is shown by the in-app viewer.
      * Files are not cached between visits: the admin may replace them.
      */
-    suspend fun downloadCourseFile(sectionId: String, kind: String, cacheDir: java.io.File): DownloadedFile {
-        val data = api.call(
-            action = "student.file",
-            payload = buildJsonObject {
-                put("sectionId", sectionId)
-                put("kind", kind)
-            },
-            token = requireToken()
-        )
+    suspend fun downloadCourseFile(sectionId: String, kind: String, cacheDir: java.io.File): DownloadedFile =
+        downloadPdf("student.file", buildJsonObject {
+            put("sectionId", sectionId)
+            put("kind", kind)
+        }, cacheDir)
+
+    /** The student's own version of a per-student problem set (assigned on first ask). */
+    suspend fun downloadMySet(sectionId: String, assignmentId: String, cacheDir: java.io.File): DownloadedFile =
+        downloadPdf("student.assignment.set", buildJsonObject {
+            put("sectionId", sectionId)
+            put("assignmentId", assignmentId)
+        }, cacheDir)
+
+    /** The PDF the student last uploaded for a problem set. */
+    suspend fun downloadMySubmission(sectionId: String, assignmentId: String, cacheDir: java.io.File): DownloadedFile =
+        downloadPdf("student.submission", buildJsonObject {
+            put("sectionId", sectionId)
+            put("assignmentId", assignmentId)
+        }, cacheDir)
+
+    private suspend fun downloadPdf(action: String, payload: JsonObject, cacheDir: java.io.File): DownloadedFile {
+        val data = api.call(action = action, payload = payload, token = requireToken())
         val file = api.json.decodeFromJsonElement(CourseFileData.serializer(), data)
         val bytes = java.util.Base64.getDecoder().decode(file.data)
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -235,6 +249,57 @@ class Repository(
             val out = java.io.File(dir, if (safe.endsWith(".pdf", true)) safe else "$safe.pdf").apply { writeBytes(bytes) }
             DownloadedFile(out, file.downloadable)
         }
+    }
+
+    /**
+     * Uploads the student's answer PDF. The portal checks the size (10 MB),
+     * the %PDF header and the due time again, so these checks here only save
+     * a slow upload that would be refused anyway.
+     */
+    suspend fun submitProblemSet(sectionId: String, assignmentId: String, fileName: String, bytes: ByteArray): SubmitResult {
+        if (bytes.size > 10 * 1024 * 1024) throw ApiException("The file is larger than 10 MB. Scan at a lower resolution and try again.")
+        if (bytes.size < 4 || String(bytes, 0, 4, Charsets.ISO_8859_1) != "%PDF") throw ApiException("That file is not a PDF. Scan your work to PDF first.")
+        val name = if (fileName.endsWith(".pdf", true)) fileName else "$fileName.pdf"
+        val data = api.call(
+            action = "student.assignment.submit",
+            payload = buildJsonObject {
+                put("sectionId", sectionId)
+                put("assignmentId", assignmentId)
+                put("name", name)
+                put("mimeType", "application/pdf")
+                put("data", java.util.Base64.getEncoder().encodeToString(bytes))
+            },
+            token = requireToken()
+        )
+        return api.json.decodeFromJsonElement(SubmitResult.serializer(), data)
+    }
+
+    /* ---------------------------- learning space ---------------------------- */
+
+    suspend fun cachedLearn(sectionId: String): Cached<LearnData>? =
+        readCache(keyLearn(sectionId), LearnData.serializer())
+
+    suspend fun learn(sectionId: String): Cached<LearnData> =
+        fetch("student.learn", buildJsonObject { put("sectionId", sectionId) }, keyLearn(sectionId), LearnData.serializer())
+
+    /** Lecture pages are up to ~500 KB, so only the last few stay in memory. */
+    private val itemCache = object : LinkedHashMap<String, LearnItemData>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, LearnItemData>?) = size > 6
+    }
+
+    suspend fun learnItem(sectionId: String, itemId: String): LearnItemData {
+        synchronized(itemCache) { itemCache["$sectionId|$itemId"] }?.let { return it }
+        val data = api.call(
+            action = "student.learn.item",
+            payload = buildJsonObject {
+                put("sectionId", sectionId)
+                put("itemId", itemId)
+            },
+            token = requireToken()
+        )
+        val item = api.json.decodeFromJsonElement(LearnItemData.serializer(), data)
+        synchronized(itemCache) { itemCache["$sectionId|$itemId"] = item }
+        return item
     }
 
     /* ------------------------------ new scores ------------------------------ */
@@ -378,6 +443,7 @@ class Repository(
         const val KEY_ASKED_NOTIFICATIONS = "notifications.asked"
         const val KEY_MESSAGES_SEEN = "messages.notified"
         fun keyStudentClass(id: String) = "student.class:$id"
+        fun keyLearn(id: String) = "student.learn:$id"
         fun keyAdminHome(id: String) = "admin.home:$id"
         fun keyAdminSection(id: String) = "admin.section:$id"
     }

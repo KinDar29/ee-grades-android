@@ -641,12 +641,29 @@ class ClassViewModel : ViewModel() {
     private var sectionId: String = ""
     private var started = false
 
-    fun openFile(kind: String, cacheDir: java.io.File, onReady: (DownloadedFile) -> Unit, onError: (String) -> Unit) {
+    fun openFile(kind: String, cacheDir: java.io.File, onReady: (DownloadedFile) -> Unit, onError: (String) -> Unit) =
+        download(kind, onReady, onError) { repo.downloadCourseFile(sectionId, kind, cacheDir) }
+
+    /** The student's own set of a per-student problem set. */
+    fun openMySet(assignmentId: String, cacheDir: java.io.File, onReady: (DownloadedFile) -> Unit, onError: (String) -> Unit) =
+        download("set:$assignmentId", onReady, onError) {
+            repo.downloadMySet(sectionId, assignmentId, cacheDir).also { refreshQuietly() }
+        }
+
+    fun openMySubmission(assignmentId: String, cacheDir: java.io.File, onReady: (DownloadedFile) -> Unit, onError: (String) -> Unit) =
+        download("sub:$assignmentId", onReady, onError) { repo.downloadMySubmission(sectionId, assignmentId, cacheDir) }
+
+    private fun download(
+        key: String,
+        onReady: (DownloadedFile) -> Unit,
+        onError: (String) -> Unit,
+        load: suspend () -> DownloadedFile
+    ) {
         if (openingFile != null) return
         viewModelScope.launch {
-            openingFile = kind
+            openingFile = key
             try {
-                onReady(repo.downloadCourseFile(sectionId, kind, cacheDir))
+                onReady(load())
             } catch (e: ApiException) {
                 if (e.authRequired) authLost = e.message else onError(e.message ?: "Could not open the file.")
             } catch (e: OfflineException) {
@@ -656,6 +673,51 @@ class ClassViewModel : ViewModel() {
             } finally {
                 openingFile = null
             }
+        }
+    }
+
+    /** Problem set whose answer PDF is being uploaded, for the button's spinner. */
+    var uploading by mutableStateOf<String?>(null)
+        private set
+
+    fun submit(
+        assignmentId: String,
+        read: suspend () -> Pair<String, ByteArray>,
+        onDone: (String) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        if (uploading != null) return
+        viewModelScope.launch {
+            uploading = assignmentId
+            try {
+                val (name, bytes) = read()
+                val r = repo.submitProblemSet(sectionId, assignmentId, name, bytes)
+                onDone(
+                    (if (r.replaced) "Replaced your earlier file. " else "Submitted. ") +
+                        (if (r.late) "Marked late." else "Received ${r.submittedAt}.")
+                )
+                refreshQuietly()
+            } catch (e: ApiException) {
+                if (e.authRequired) authLost = e.message else onError(e.message ?: "Upload failed.")
+            } catch (e: OfflineException) {
+                onError(e.message ?: "Could not reach the portal. Nothing was submitted.")
+            } catch (e: Exception) {
+                onError("Could not read that file. Nothing was submitted.")
+            } finally {
+                uploading = null
+            }
+        }
+    }
+
+    /** Reload after a change (set assigned, file uploaded) without clearing the screen. */
+    private suspend fun refreshQuietly() {
+        try {
+            val fresh = repo.studentClass(sectionId)
+            data = fresh.value
+            savedAt = fresh.savedAt
+            showingCache = false
+        } catch (e: Exception) {
+            // The next manual refresh will catch up.
         }
     }
 
@@ -825,5 +887,96 @@ class AdminSectionViewModel : ViewModel() {
                 loading = false
             }
         }
+    }
+}
+
+
+/* ------------------------------ learning space ---------------------------- */
+
+class LearnViewModel : ViewModel() {
+
+    private val repo = ServiceLocator.repo
+
+    var data by mutableStateOf<ph.edu.mmsu.ee.grades.data.LearnData?>(null)
+        private set
+    var savedAt by mutableStateOf(0L)
+        private set
+    var showingCache by mutableStateOf(false)
+        private set
+    var loading by mutableStateOf(true)
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
+    var authLost by mutableStateOf<String?>(null)
+        private set
+
+    /** The lecture / exercise being shown, or null on the outline / topic pages. */
+    var item by mutableStateOf<ph.edu.mmsu.ee.grades.data.LearnItemData?>(null)
+        private set
+    var itemLoading by mutableStateOf<String?>(null)
+        private set
+    var itemError by mutableStateOf<String?>(null)
+        private set
+
+    private var sectionId = ""
+    private var started = false
+
+    fun start(id: String) {
+        if (started) return
+        started = true
+        sectionId = id
+        viewModelScope.launch {
+            repo.cachedLearn(id)?.let { cached ->
+                data = cached.value
+                savedAt = cached.savedAt
+                showingCache = true
+            }
+            refresh()
+        }
+    }
+
+    fun refresh() {
+        if (sectionId.isBlank()) return
+        viewModelScope.launch {
+            loading = true
+            error = null
+            try {
+                val fresh = repo.learn(sectionId)
+                data = fresh.value
+                savedAt = fresh.savedAt
+                showingCache = false
+            } catch (e: ApiException) {
+                if (e.authRequired) authLost = e.message else error = e.message
+            } catch (e: OfflineException) {
+                if (data == null) error = e.message else showingCache = true
+            } catch (e: Exception) {
+                error = "Something went wrong. Please try again."
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    fun openItem(itemId: String) {
+        itemError = null
+        viewModelScope.launch {
+            itemLoading = itemId
+            try {
+                item = repo.learnItem(sectionId, itemId)
+            } catch (e: ApiException) {
+                if (e.authRequired) authLost = e.message else itemError = e.message
+            } catch (e: OfflineException) {
+                itemError = e.message
+            } catch (e: Exception) {
+                itemError = "Could not open this page."
+            } finally {
+                itemLoading = null
+            }
+        }
+    }
+
+    fun closeItem() {
+        item = null
+        itemError = null
     }
 }
