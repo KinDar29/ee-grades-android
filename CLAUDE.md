@@ -762,3 +762,14 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   files over 10 MB (EE 2019, REE EE 2018), refresher/pre-board quizzes and
   review-centre handouts (not board exams). Problem text stays out of this
   public repo.
+- **2026-12-04 23:50** — Data only: Supplementary Problems pages rebuilt with
+  book-style worked solutions (prose step + displayed equation, boxed final
+  answer; KaTeX pre-rendered at build time, so pages are 80–520 KB and the
+  larger ones skip `learnItem_`'s 95 KB cache). Six missing numbers in stems
+  restored (II-22, III-24/39/44, VI-4/5). New Drive files (Lectures):
+  I `1IMv6ldth-GgCpTDi2K2X8V6jfNKL0mvk`, II `1LfAR-6LusH3VO6KtfDfrprSI-JE0fJVQ`,
+  III `1stcEq-Ktd9-1PokJhJP5pQWtfe0ZqkiQ`, IV `1ySBeRzgSmgVMS6nu-VKfVuJM765r6v04`,
+  V `1tV4vRHD5YLBmf_RltVWzNvDPYb4XPD9-`, VI `1UolqHMIfb5UW3062oe1fG-DtnL3XIC39`
+  (LessonItems 38–43); old files trashed.
+- **2026-12-04** — Portal deployment version 42: video lectures shown large
+  (up to 880 px wide, 16:9) and centred, one per row, title underneath.
