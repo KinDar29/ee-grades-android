@@ -126,6 +126,9 @@ function route_(action, p, token) {
       return submitExam_(requireSession_(token, 'student', false, true), p);
     case 'student.exam.image':
       return examImage_(requireSession_(token, 'student', false, true), p);
+    case 'student.learn':
+      return studentLearn_(requireSession_(token, 'student'), p.sectionId);
+
     case 'student.file':        // Android app 1.2.0: `kind` is the Material ID
     case 'student.material':
       return getMaterialFile_(requireSession_(token, 'student'), p.sectionId, p.id || p.kind);
@@ -225,6 +228,17 @@ function route_(action, p, token) {
       return releaseExam_(requireSession_(token, 'admin'), p.sectionId, p.examId);
     case 'admin.exam.sync':
       return syncExamNow_(requireSession_(token, 'admin'), p.sectionId, p.examId, p.allSections === true || p.allSections === 'true');
+    case 'admin.preview.home':
+      return previewHome_(requireSession_(token, 'admin'));
+    case 'admin.preview.class':
+      return previewClass_(requireSession_(token, 'admin'), p.sectionId);
+    case 'admin.preview.learn':
+      requireSession_(token, 'admin');
+      return learnFor_(p.sectionId);
+    case 'admin.preview.material':
+      requireSession_(token, 'admin');
+      return getMaterialFile_(PREVIEW_SESSION_, p.sectionId, p.id || p.kind);
+
     case 'admin.message.recipients':
       return adminMessageRecipients_(requireSession_(token, 'admin'), p);
     case 'admin.message.send':
@@ -355,7 +369,11 @@ function studentClass_(session, sectionId) {
     }
   }
   if (!me) throw new Error('You are not enrolled in this class.');
+  return studentClassView_(data, me, s, session.id);
+}
 
+/** The student class page for one roster entry (also used by the admin's student preview). */
+function studentClassView_(data, me, s, studentId) {
   var visible = data.assessments.filter(function (a) { return a.published; });
   var stats = bool_(s['SHOW_CLASS_AVERAGE']) ? assessmentStats_(visible, data.roster) : {};
   var options = { countBlankAsZero: bool_(s['COUNT_BLANK_AS_ZERO']) };
@@ -387,7 +405,7 @@ function studentClass_(session, sectionId) {
       units: section.units, semesterName: section.semesterName,
       instructor: section.instructor, schedule: section.schedule, room: section.room
     },
-    survey: surveyForStudent_(section, session.id),
+    survey: surveyForStudent_(section, studentId),
     materials: materialsFor_(section.id, true),
     assignments: studentAssignments_(section.id, me, data.assessments),
     exams: studentExams_(section.id, me.studentId, data.assessments, me.scores),

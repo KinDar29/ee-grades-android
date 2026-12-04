@@ -639,4 +639,33 @@ html:fullscreen, html:-webkit-full-screen { background: var(--bg); overflow: aut
 .msg-item.unread .dot { background: var(--gold-600); }
 .msg-item.unread .t { font-weight: 700; }
 .msg-card .card-head { display: flex; align-items: center; gap: 10px; }
+
+/* Student preview + learning space (Learn.js) */
+.preview-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 9px 18px; font-size: 13.5px;
+  background: var(--gold-100, #fdf3d6); color: #5a4300; border-bottom: 1px solid var(--gold-500); }
+.preview-bar span { flex: 1; min-width: 220px; }
+.tabbar .preview-tab { margin-left: auto; }
+.learn-unit { border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 8px; background: var(--surface); }
+.learn-unit > summary { display: flex; align-items: center; gap: 10px; padding: 11px 14px; cursor: pointer; list-style: none; }
+.learn-unit > summary::-webkit-details-marker { display: none; }
+.learn-unit > summary::before { content: '▸'; color: var(--muted); transition: transform .15s; }
+.learn-unit[open] > summary::before { transform: rotate(90deg); }
+.learn-unit .u-no { font-weight: 700; white-space: nowrap; color: var(--green-700, var(--green-600)); }
+.learn-unit .u-title { flex: 1; min-width: 0; font-weight: 600; }
+.learn-topics { padding: 0 14px 12px 34px; }
+.learn-topic { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; background: none;
+  color: inherit; font: inherit; text-align: left; border-radius: 8px; cursor: pointer; }
+.learn-topic:hover { background: var(--surface-2); }
+.learn-topic .t-no { width: 46px; white-space: nowrap; color: var(--muted); font-weight: 600; }
+.learn-topic .t-title { flex: 1; min-width: 0; }
+.learn-topic .chev { color: var(--muted); }
+.learn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; margin: 14px 0; }
+.learn-tile { text-align: left; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
+  color: inherit; font: inherit; cursor: pointer; }
+.learn-tile:hover { border-color: var(--green-600); }
+.learn-tile .t-no { font-size: 12px; color: var(--muted); font-weight: 600; }
+.learn-tile .t-title { font-weight: 700; margin-top: 2px; }
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; font-size: 13.5px; }
+.crumbs .crumb { border: 0; background: none; color: var(--green-600); font: inherit; cursor: pointer; padding: 0; }
+.crumbs .sep { color: var(--muted); }
 </style>

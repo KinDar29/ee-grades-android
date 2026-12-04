@@ -311,7 +311,7 @@ function removeMaterial_(session, sectionId, id) {
  */
 function getMaterialFile_(session, sectionId, id) {
   var sid = str_(sectionId);
-  if (session.role === 'student') {
+  if (session.role === 'student' && !session.preview) {
     var me = String(session.id).toLowerCase();
     var enrolled = readTable_(tab_(TAB.ENROLLMENTS)).rows.some(function (r) {
       return str_(r['Section ID']) === sid && str_(r['Student ID']).toLowerCase() === me;
