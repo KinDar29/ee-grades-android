@@ -944,13 +944,15 @@ function renderLearnUnit(sectionId, unitNo) {
         if (t.kind === 'SUPP') return '<button class="learn-tile learn-supp" data-topic="' + esc(t.id) + '"><div class="t-no">📝 End of Unit ' + esc(u.roman) + '</div>' +
           '<div class="t-title">' + esc(t.title) + '</div><div class="small muted" style="margin-top:6px">Multiple choice · answers hidden until you click</div></button>';
         return '<button class="learn-tile" data-topic="' + esc(t.id) + '"><div class="t-no">' + esc(t.no) +
-          (t.kind === 'LAB' ? ' · Laboratory' : '') + '</div><div class="t-title">' + esc(t.title) + '</div>' +
+          (t.kind === 'LAB' ? ' · Laboratory' : '') + (t.hidden ? ' · <span class="badge">Hidden</span>' : '') + '</div><div class="t-title">' + esc(t.title) + '</div>' +
           '<div class="row" style="gap:6px;margin-top:8px">' + ((t.videos || []).length ? '<span class="badge">▶ Videos</span>' : '') + '<span class="badge">Lectures</span><span class="badge">Exercises</span></div>' +
           '<div class="small muted" style="margin-top:6px">' + esc(learnCountText(t)) + '</div></button>';
-      }).join('') + '</div>';
+      }).join('') + '</div>' + (S.preview && d.canEdit ? learnAdminUnitCard(u) : '');
     setContent(html);
+    if (S.preview && d.canEdit) learnAdminUnitBind(sectionId, unitNo, u);
     bindCrumbs(sectionId, unitNo);
     $('#content').addEventListener('click', function (e) {
+      if (e.target.closest('[data-adm]')) return;
       var b = e.target.closest('[data-topic]');
       if (b) renderLearnTopic(sectionId, unitNo, b.dataset.topic);
     });
@@ -970,7 +972,7 @@ function renderLearnTopic(sectionId, unitNo, topicId) {
     var group = function (icon, title, list, emptyText) {
       return '<div class="card"><div class="card-head"><h3>' + icon + ' ' + esc(title) + '</h3></div><div class="card-body">' +
         (list.length ? list.map(function (it) {
-          return '<button class="learn-item" data-item="' + esc(it.id) + '"><span class="i-ic">' + icon + '</span><span class="i-text"><b>' + esc(it.title || '') + '</b>' +
+          return '<button class="learn-item" data-item="' + esc(it.id) + '"><span class="i-ic">' + icon + '</span><span class="i-text"><b>' + esc(it.title || '') + (it.hidden ? ' <span class="badge">Hidden</span>' : '') + '</b>' +
             (it.summary ? '<span class="small muted">' + esc(it.summary) + '</span>' : '') + '</span><span class="chev">›</span></button>';
         }).join('')
           : '<p class="small muted" style="margin:0">' + esc(emptyText) + '</p>') + '</div></div>';
@@ -986,11 +988,13 @@ function renderLearnTopic(sectionId, unitNo, topicId) {
         (prev ? '<button class="btn ghost sm" data-topic="' + esc(prev.id) + '">← ' + esc(prev.title) + '</button>' : '') +
         '<div class="spacer"></div>' +
         (next ? '<button class="btn ghost sm" data-topic="' + esc(next.id) + '">' + esc(next.title) + ' →</button>' : '') +
-      '</div>';
+      '</div>' + (S.preview && d.canEdit ? learnAdminTopicCard(t) : '');
     setContent(html);
+    if (S.preview && d.canEdit) learnAdminTopicBind(sectionId, unitNo, t);
     prefetchLearnItems(sectionId, [].concat(t.lectures || [], t.exercises || []).sort(function (a, b) { return (a.order || 0) - (b.order || 0); }));
     bindCrumbs(sectionId, unitNo);
     $('#content').addEventListener('click', function (e) {
+      if (e.target.closest('[data-adm]')) return;
       var v = e.target.closest('[data-yt]');
       if (v) { playLearnVideo(v); return; }
       var it = e.target.closest('[data-item]');
@@ -1059,7 +1063,10 @@ function renderLearnItem(sectionId, unitNo, topicId, itemId) {
       '<div class="card"><div class="card-body row" style="align-items:center;gap:10px">' +
         '<div style="flex:1;min-width:0"><div class="small muted">' + esc(kind) + ' · ' + esc(t.no) + (t.no ? '. ' : '') + esc(t.title) + '</div>' +
         '<h2 style="font-size:20px;margin:2px 0 0">' + esc(it.title) + '</h2></div>' +
+        (S.preview && it.editable ? (it.regions ? '<button class="btn sm" id="learnEdit">✎ Edit page</button>' : '') +
+          '<button class="btn sm ghost" id="learnSource">&lt;/&gt; Source</button>' : '') +
         '<button class="btn sm ghost" id="learnFull">⛶ Full screen</button></div></div>' +
+        (S.preview && it.editable ? '<div id="learnEditBar" class="learn-editbar hidden"></div>' : '') +
       '<div class="learn-frame-wrap" id="learnFrameWrap"><iframe id="learnFrame" class="learn-frame" title="' + esc(it.title) + '"' +
         ' sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe></div>' +
       '<div class="row" style="margin-top:10px">' +
@@ -1073,6 +1080,7 @@ function renderLearnItem(sectionId, unitNo, topicId, itemId) {
     html = /<\/body>/i.test(html) ? html.replace(/<\/body>(?![\s\S]*<\/body>)/i, function () { return LEARN_FRAME_SIZER + '</body>'; }) : html + LEARN_FRAME_SIZER;
     $('#learnFrame').srcdoc = html;
     bindCrumbs(sectionId, unitNo, topicId);
+    if (S.preview && it.editable) learnAdminItemPage(sectionId, unitNo, topicId, it);
     $('#learnFull').addEventListener('click', function () {
       var w = $('#learnFrameWrap');
       if (document.fullscreenElement) document.exitFullscreen();
@@ -1085,6 +1093,236 @@ function renderLearnItem(sectionId, unitNo, topicId, itemId) {
     window.scrollTo(0, 0);
   }).catch(function (err) {
     setContent('<div class="alert error"><span class="ic">!</span><div>' + esc(err.message) + '</div></div>');
+  });
+}
+
+/* ==========================================================================
+ * Learning-space editing (admin, inside "View as student" only)
+ * Page text: the lecture file marks its editable parts; "✎ Edit page" asks the
+ * page (postMessage) to make them editable, then sends the edited parts to
+ * admin.learn.save. "</> Source" edits the whole file with a live preview.
+ * Topics and items: rename, reorder, show/hide, delete, add video or page.
+ * Everything is data in Drive / the master sheet: no redeploy.
+ * ========================================================================== */
+function learnAdminRefresh(sectionId) { delete S.learn[sectionId]; }
+/** Figures and live widgets the lecture kit offers (name in the page → label in the menu). */
+var LEARN_FIGURES = {
+  rot3: 'Rotating 3-phase phasors + waves', yCircuit: 'Y source and load (circuit)', deltaCircuit: 'Δ load (circuit)', yPhasor: 'Y: line from phase voltages',
+  deltaPhasor: 'Δ: line from phase currents', balanced: 'Balanced load calculator', fourWire: '4-wire neutral current', twoWattCircuit: 'Two-wattmeter connection',
+  twoWatt: 'Two-wattmeter readings vs pf', deltaUnbal: 'Unbalanced Δ currents', millman: 'Neutral shift (Millman)',
+  coupledFlux: 'Coupled coils: flux and k', coupledEnergy: 'Coupled coils: stored energy', coupledSeries: 'Coupled coils in series/parallel',
+  twoMeshCoupled: 'Two meshes coupled by M (circuit)', reflected: 'Reflected impedance', xfmrCircuit: 'Ideal transformer (circuit)', idealXfmr: 'Ideal transformer calculator',
+  oneLine: 'One-line diagram', perUnit: 'Per-unit: change the base', aOperator: 'The operator a', seqComp: 'Symmetrical components',
+  twoPort: 'Two-port (picture)', tNet: 'T-network (picture)', paramTests: 'Open/short tests for z and y', terminated: 'Terminated two-port', interconnect: 'Series/parallel/cascade two-ports',
+  seriesCircuit: 'Series R–L circuit (picture)', powerWave: 'v, i and p over a cycle', triangles: 'Impedance → power triangle', sumLoads: 'Adding loads’ complex power',
+  pfCorrect: 'Power-factor correction', maxPower: 'Maximum power transfer', parallelRes: 'Parallel resonance', seriesRes: 'Series resonance', rcFilter: 'RC low/high-pass filter'
+};
+function learnFrameSend(msg) {
+  var f = document.getElementById('learnFrame');
+  if (f && f.contentWindow) f.contentWindow.postMessage(Object.assign({ eeEdit: true }, msg), '*');
+}
+var _learnEditWait = null;
+window.addEventListener('message', function (e) {
+  var f = document.getElementById('learnFrame');
+  if (!f || e.source !== f.contentWindow || !e.data || !e.data.eeEdit) return;
+  if (e.data.cmd === 'started' && _learnEditWait && _learnEditWait.started) _learnEditWait.started(e.data);
+  if (e.data.cmd === 'result' && _learnEditWait && _learnEditWait.result) _learnEditWait.result(e.data);
+});
+function learnAdminItemPage(sectionId, unitNo, topicId, it) {
+  var bar = $('#learnEditBar');
+  var again = function () { learnAdminRefresh(sectionId); renderLearnItem(sectionId, unitNo, topicId, it.id); };
+  if ($('#learnSource')) $('#learnSource').addEventListener('click', function () { learnSourceEditor(it, again); });
+  var eb = $('#learnEdit');
+  if (!eb) return;
+  eb.addEventListener('click', function () {
+    eb.disabled = true;
+    _learnEditWait = {
+      started: function (info) {
+        _learnEditWait.started = null;
+        bar.classList.remove('hidden');
+        var widgets = (info.widgets || []).filter(function (w) { return LEARN_FIGURES[w]; });
+        bar.innerHTML = '<span class="small muted" style="margin-right:6px">Editing — dashed boxes are editable; click an equation to change it.</span>' +
+          '<button class="btn sm" data-x="bold"><b>B</b></button><button class="btn sm" data-x="italic"><i>I</i></button>' +
+          '<button class="btn sm" data-b="h2">Heading</button><button class="btn sm" data-b="h3">Subheading</button><button class="btn sm" data-b="p">Paragraph</button>' +
+          '<button class="btn sm" data-x="insertUnorderedList">• List</button><button class="btn sm" data-x="insertOrderedList">1. List</button>' +
+          '<button class="btn sm" data-m="0">∑ in text</button><button class="btn sm" data-m="1">∑ on its own line</button>' +
+          '<select id="leWidget" class="sm"><option value="">＋ Insert a figure…</option>' + widgets.map(function (w) { return '<option value="' + esc(w) + '">' + esc(LEARN_FIGURES[w]) + '</option>'; }).join('') + '</select>' +
+          '<button class="btn sm" data-x="undo">↶</button><button class="btn sm" data-x="redo">↷</button>' +
+          '<span class="spacer"></span><button class="btn sm" id="leCancel">Cancel</button><button class="btn sm primary" id="leSave">Save</button>';
+        bar.addEventListener('click', function (e) {
+          var b = e.target.closest('button');
+          if (!b) return;
+          if (b.dataset.x) learnFrameSend({ cmd: 'exec', name: b.dataset.x });
+          else if (b.dataset.b) learnFrameSend({ cmd: 'exec', name: 'formatBlock', value: b.dataset.b });
+          else if (b.dataset.m) learnFrameSend({ cmd: 'math', display: b.dataset.m === '1' });
+        });
+        $('#leWidget').addEventListener('change', function () { if (this.value) learnFrameSend({ cmd: 'widget', name: this.value }); this.value = ''; });
+        $('#leCancel').addEventListener('click', again);
+        $('#leSave').addEventListener('click', function () {
+          var btn = this; btn.disabled = true; btn.textContent = 'Saving…';
+          _learnEditWait.result = function (res) {
+            _learnEditWait = null;
+            call('admin.learn.save', { itemId: it.id, regions: res.regions }).then(function (r) {
+              toast(r.unchanged ? 'No changes to save.' : 'Saved. Students see it the next time they open the page.');
+              again();
+            }).catch(function (err) { btn.disabled = false; btn.textContent = 'Save'; toast(err.message, 'error'); });
+          };
+          learnFrameSend({ cmd: 'save' });
+        });
+      }
+    };
+    learnFrameSend({ cmd: 'start' });
+    setTimeout(function () { if (_learnEditWait && _learnEditWait.started) { eb.disabled = false; toast('This page has no editable parts. Use “Source”.', 'error'); } }, 3000);
+  });
+}
+function learnSourceEditor(it, done) {
+  var m = openModal({
+    title: 'Source · ' + it.title, wide: true,
+    body: '<p class="small muted" style="margin:0 0 8px">The whole page as HTML. The preview on the right updates as you type. A copy of the old version is kept in Drive (Lectures → Previous versions).</p>' +
+      '<div class="src-grid"><textarea id="srcText" spellcheck="false" placeholder="Loading…"></textarea>' +
+      '<iframe id="srcPrev" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe></div>',
+    footer: '<span class="small muted" id="srcInfo"></span><div class="spacer"></div><button class="btn" data-close="1">Cancel</button><button class="btn primary" id="srcSave" disabled>Save</button>',
+    onMount: function (root, close) {
+      var ta = root.querySelector('#srcText'), pv = root.querySelector('#srcPrev'), t = null;
+      call('admin.learn.source', { itemId: it.id }).then(function (r) {
+        ta.value = r.html; pv.srcdoc = r.html; root.querySelector('#srcSave').disabled = false;
+        root.querySelector('#srcInfo').textContent = r.name + ' · ' + Math.round(r.html.length / 1024) + ' KB';
+      }).catch(function (err) { ta.value = ''; toast(err.message, 'error'); });
+      ta.addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () { pv.srcdoc = ta.value; }, 700); });
+      ta.addEventListener('keydown', function (e) {
+        if (e.key === 'Tab') { e.preventDefault(); var a = ta.selectionStart; ta.setRangeText('  ', a, ta.selectionEnd, 'end'); }
+      });
+      root.querySelector('#srcSave').addEventListener('click', function () {
+        var b = this; b.disabled = true; b.textContent = 'Saving…';
+        call('admin.learn.save', { itemId: it.id, html: ta.value }).then(function (r) {
+          toast(r.unchanged ? 'No changes to save.' : 'Saved.'); close(); done();
+        }).catch(function (err) { b.disabled = false; b.textContent = 'Save'; toast(err.message, 'error'); });
+      });
+    }
+  });
+  void m;
+}
+function learnAdminTopicCard(t) {
+  var rows = [];
+  (t.videos || []).forEach(function (v) { rows.push({ it: v, kind: '🎬 Video' }); });
+  [].concat(t.lectures || [], t.exercises || []).sort(function (a, b) { return (a.order || 0) - (b.order || 0); }).forEach(function (x) {
+    rows.push({ it: x, kind: (t.lectures || []).indexOf(x) >= 0 ? '🎓 Lecture' : '✏️ Exercise' });
+  });
+  return '<div class="card learn-admin" data-adm="1"><div class="card-head"><h3>⚙ Manage this topic</h3><div class="spacer"></div>' +
+    '<span class="small muted">Only you see this. Changes are live at once.</span></div><div class="card-body">' +
+    '<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><button class="btn sm" data-ta="topic">✎ Topic title / number</button>' +
+    '<button class="btn sm" data-ta="vis">' + (t.hidden ? '👁 Show topic' : '🙈 Hide topic') + '</button>' +
+    '<button class="btn sm" data-ta="video">＋ YouTube video</button><button class="btn sm" data-ta="page">＋ Upload page (.html)</button></div>' +
+    (rows.length ? '<table class="learn-admin-t"><tbody>' + rows.map(function (r) {
+      return '<tr><td class="small muted">' + r.kind + '</td><td><b>' + esc(r.it.title) + '</b>' + (r.it.hidden ? ' <span class="badge">Hidden</span>' : '') + '</td>' +
+        '<td class="nowrap"><button class="btn sm ghost" data-ia="up" data-id="' + esc(r.it.id) + '" title="Move up">▲</button><button class="btn sm ghost" data-ia="down" data-id="' + esc(r.it.id) + '" title="Move down">▼</button>' +
+        '<button class="btn sm ghost" data-ia="edit" data-id="' + esc(r.it.id) + '">✎ Details</button>' +
+        '<button class="btn sm ghost" data-ia="vis" data-id="' + esc(r.it.id) + '" data-hidden="' + (r.it.hidden ? 1 : 0) + '">' + (r.it.hidden ? '👁 Show' : '🙈 Hide') + '</button>' +
+        '<button class="btn sm ghost" data-ia="del" data-id="' + esc(r.it.id) + '">🗑</button></td></tr>';
+    }).join('') + '</tbody></table>' : '<p class="small muted" style="margin:0">Nothing in this topic yet.</p>') + '</div></div>';
+}
+function learnAdminTopicBind(sectionId, unitNo, t) {
+  var card = $('.learn-admin');
+  var again = function () { learnAdminRefresh(sectionId); renderLearnTopic(sectionId, unitNo, t.id); };
+  var find = function (id) { return [].concat(t.videos || [], t.lectures || [], t.exercises || []).filter(function (x) { return x.id === id; })[0]; };
+  var run = function (p, msg) { return p.then(function () { if (msg) toast(msg); again(); }).catch(function (err) { toast(err.message, 'error'); }); };
+  card.addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    var ta = b.dataset.ta, ia = b.dataset.ia, id = b.dataset.id;
+    if (ta === 'topic') learnFormDialog('Topic', [{ k: 'topicNo', l: 'Topic letter / number', v: t.no }, { k: 'title', l: 'Topic title', v: t.title }], function (v) {
+      return call('admin.learn.lesson.update', { lessonId: t.id, title: v.title, topicNo: v.topicNo }).then(again); });
+    else if (ta === 'vis') run(call('admin.learn.lesson.update', { lessonId: t.id, visible: !!t.hidden }), t.hidden ? 'Topic shown to students.' : 'Topic hidden from students.');
+    else if (ta === 'video') learnFormDialog('Add a YouTube video', [{ k: 'url', l: 'YouTube link', v: '' }, { k: 'title', l: 'Title', v: '' }, { k: 'summary', l: 'Line under the title (e.g. Video lecture · 12:30)', v: 'Video lecture' }], function (v) {
+      return call('admin.learn.item.add', { lessonId: t.id, type: 'VIDEO', url: v.url, title: v.title, summary: v.summary }).then(again); });
+    else if (ta === 'page') learnUploadDialog(t, again);
+    else if (ia === 'up' || ia === 'down') run(call('admin.learn.item.move', { itemId: id, dir: ia === 'up' ? -1 : 1 }));
+    else if (ia === 'vis') run(call('admin.learn.item.update', { itemId: id, visible: b.dataset.hidden === '1' }), b.dataset.hidden === '1' ? 'Shown to students.' : 'Hidden from students.');
+    else if (ia === 'edit') {
+      var x = find(id), fields = [{ k: 'title', l: 'Title', v: x.title }, { k: 'summary', l: 'Line under the title', v: x.summary || '' }];
+      if (x.youtube) fields.push({ k: 'youtube', l: 'YouTube link or ID', v: x.youtube });
+      learnFormDialog('Details', fields, function (v) { return call('admin.learn.item.update', Object.assign({ itemId: id }, v)).then(again); });
+    } else if (ia === 'del') {
+      var y = find(id);
+      confirmDialog('Delete “' + y.title + '”?', y.youtube ? 'The video is removed from this topic (it stays on YouTube).' : 'The item is removed and its page goes to the Drive trash (you can restore it from there for 30 days). To keep it but hide it from students, use Hide instead.', 'Delete', true).then(function (ok) {
+        if (ok) run(call('admin.learn.item.remove', { itemId: id }), 'Deleted.');
+      });
+    }
+  });
+}
+function learnAdminUnitCard(u) {
+  return '<div class="card learn-admin" data-adm="1"><div class="card-head"><h3>⚙ Manage topics</h3><div class="spacer"></div><span class="small muted">Only you see this.</span></div><div class="card-body">' +
+    '<div class="row" style="margin-bottom:10px"><button class="btn sm" data-ua="unit">✎ Unit title</button></div>' +
+    '<table class="learn-admin-t"><tbody>' + u.topics.map(function (t, i) {
+      return '<tr><td class="small muted">' + esc(t.no || (t.kind === 'SUPP' ? '📝' : '')) + '</td><td><b>' + esc(t.title) + '</b>' + (t.hidden ? ' <span class="badge">Hidden</span>' : '') + '</td><td class="nowrap">' +
+        '<button class="btn sm ghost" data-ua="up" data-i="' + i + '">▲</button><button class="btn sm ghost" data-ua="down" data-i="' + i + '">▼</button>' +
+        '<button class="btn sm ghost" data-ua="edit" data-i="' + i + '">✎</button><button class="btn sm ghost" data-ua="vis" data-i="' + i + '">' + (t.hidden ? '👁 Show' : '🙈 Hide') + '</button></td></tr>';
+    }).join('') + '</tbody></table></div></div>';
+}
+function learnAdminUnitBind(sectionId, unitNo, u) {
+  var again = function () { learnAdminRefresh(sectionId); renderLearnUnit(sectionId, unitNo); };
+  $('.learn-admin').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    var t = u.topics[Number(b.dataset.i)], a = b.dataset.ua;
+    if (a === 'unit') learnFormDialog('Unit ' + u.roman, [{ k: 'unitTitle', l: 'Unit title', v: u.title }], function (v) {
+      return call('admin.learn.lesson.update', { lessonId: u.topics[0].id, unitTitle: v.unitTitle }).then(again); });
+    else if (a === 'edit') learnFormDialog('Topic', [{ k: 'topicNo', l: 'Topic letter / number', v: t.no }, { k: 'title', l: 'Topic title', v: t.title }], function (v) {
+      return call('admin.learn.lesson.update', { lessonId: t.id, title: v.title, topicNo: v.topicNo }).then(again); });
+    else if (a === 'vis') call('admin.learn.lesson.update', { lessonId: t.id, visible: !!t.hidden }).then(again).catch(function (err) { toast(err.message, 'error'); });
+    else if (a === 'up' || a === 'down') {
+      var j = Number(b.dataset.i) + (a === 'up' ? -1 : 1), o = u.topics[j];
+      if (!o) return;
+      // renumber this unit 1..n with the two swapped
+      var list = u.topics.slice(); list[Number(b.dataset.i)] = o; list[j] = t;
+      Promise.all(list.map(function (x, k) { return x.order === k + 1 ? null : call('admin.learn.lesson.update', { lessonId: x.id, order: k + 1 }); }))
+        .then(again).catch(function (err) { toast(err.message, 'error'); });
+    }
+  });
+}
+function learnFormDialog(title, fields, save) {
+  openModal({
+    title: title,
+    body: fields.map(function (f) { return '<label class="field"><span>' + esc(f.l) + '</span><input data-k="' + esc(f.k) + '" value="' + esc(f.v || '') + '"></label>'; }).join(''),
+    footer: '<button class="btn" data-close="1">Cancel</button><button class="btn primary" id="lfSave">Save</button>',
+    onMount: function (root, close) {
+      root.querySelector('#lfSave').addEventListener('click', function () {
+        var v = {}, b = this;
+        root.querySelectorAll('[data-k]').forEach(function (i) { v[i.dataset.k] = i.value.trim(); });
+        b.disabled = true;
+        save(v).then(function () { close(); toast('Saved.'); }).catch(function (err) { b.disabled = false; toast(err.message, 'error'); });
+      });
+    }
+  });
+}
+function learnUploadDialog(t, done) {
+  openModal({
+    title: 'Upload a page to “' + t.title + '”',
+    body: '<p class="small muted" style="margin:0 0 8px">A self-contained .html file (your own lecture, an exercise, a simulation). It is shown to students inside the same safe frame as the other pages.</p>' +
+      '<label class="field"><span>Kind</span><select id="upKind"><option value="LECTURE">🎓 Lecture</option><option value="EXERCISE">✏️ Exercise</option></select></label>' +
+      '<label class="field"><span>Title</span><input id="upTitle"></label><label class="field"><span>Line under the title (optional)</span><input id="upSum"></label>' +
+      '<label class="field"><span>HTML file</span><input type="file" id="upFile" accept=".html,.htm,text/html"></label>',
+    footer: '<button class="btn" data-close="1">Cancel</button><button class="btn primary" id="upGo">Upload</button>',
+    onMount: function (root, close) {
+      root.querySelector('#upFile').addEventListener('change', function () {
+        var fl = this.files[0], ti = root.querySelector('#upTitle');
+        if (fl && !ti.value) ti.value = fl.name.replace(/\.html?$/i, '');
+      });
+      root.querySelector('#upGo').addEventListener('click', function () {
+        var fl = root.querySelector('#upFile').files[0], b = this;
+        if (!fl) { toast('Choose an .html file.', 'error'); return; }
+        if (fl.size > 9 * 1024 * 1024) { toast('The file is larger than 9 MB.', 'error'); return; }
+        b.disabled = true; b.textContent = 'Uploading…';
+        var rd = new FileReader();
+        rd.onload = function () {
+          var data = String(rd.result).split(',')[1];
+          call('admin.learn.item.add', { lessonId: t.id, type: root.querySelector('#upKind').value, title: root.querySelector('#upTitle').value.trim(),
+            summary: root.querySelector('#upSum').value.trim(), name: fl.name, data: data }).then(function () { close(); toast('Uploaded.'); done(); })
+            .catch(function (err) { b.disabled = false; b.textContent = 'Upload'; toast(err.message, 'error'); });
+        };
+        rd.readAsDataURL(fl);
+      });
+    }
   });
 }
 
