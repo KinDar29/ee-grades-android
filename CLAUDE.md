@@ -305,6 +305,23 @@ change log at the bottom for every change you ship.
   each class sheet's "Final Status" tab.
 - `Export.js` — printable PDF class record. `Setup.js` — `setUp()`,
   `installTriggers()`. `Triggers.js` — hourly `scheduledRosterSync`.
+- **Learning-space editing** (admin, in "👁 View as student" only; Learn.js
+  bottom half, App.html `learnAdmin*`, `learnSourceEditor`): lecture pages
+  carry the **lecture kit** (`tools/lecture-kit/`: figures + live widgets +
+  `edit.js`) and mark editable parts with `<!--E:title|goals|theory-->` …
+  `<!--/E:…-->`. Item page: "✎ Edit page" (in-place: toolbar B/I/headings/
+  lists/equations (click an equation to change its TeX)/insert a figure;
+  `admin.learn.save {itemId, regions}` swaps only the marked parts; no
+  `<script>` allowed there) and "</> Source" (whole file + live preview,
+  `admin.learn.source` / `admin.learn.save {html}`). Every save keeps the old
+  file in root → Lectures → Previous versions (last 5 per page) and clears
+  the page cache. Topic page: "⚙ Manage this topic" (▲▼ order, ✎ title /
+  summary / YouTube link, hide/show, delete (Drive file → trash), ＋ YouTube
+  video, ＋ upload .html page → root → Lectures). Unit page: "⚙ Manage topics"
+  (unit title, topic title/number, order, hide/show). Admin preview reads
+  include hidden rows (`learnFor_(…, true)`, badge "Hidden"); students never
+  get them. Pages without markers (Unit I lectures, exercises, supplementary)
+  are edited with Source.
 - **Instant pages** (App.html, top: `fastLoad`, `cacheGet/Put/Clear`,
   `prefetch`, `READ_ACTIONS`): student home, class, learning-space outline,
   admin dashboard and gradebook draw at once from a copy saved in this tab
@@ -886,3 +903,22 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
 - **2026-12-05 07:40** — App **1.3.1** (versionCode 5): "Update available"
   banner on the student home, so later releases reach students without a
   message. Debug build passed CI.
+- **2026-12-05 17:30** — Portal deployment version 45: **learning-space
+  editing** for the admin (edit page text in place or as HTML source; topics
+  and items: rename, reorder, hide/show, delete, add YouTube video, upload a
+  page) — no redeploy needed for content any more. Data: every Unit II–VII
+  lecture (21 files, LessonItems F44–F84, old files trashed) now carries the
+  lecture kit: circuit pictures and interactive figures — Unit V phasor
+  diagrams (rotating phasors + waves, V_L = √3 V_p, I_L = √3 I_p, balanced Y/Δ
+  calculator, 4-wire neutral current, two-wattmeter readings vs pf, unbalanced
+  Δ, Millman neutral shift), Unit IV (flux and k, energy, series/parallel
+  coupled coils, reflected impedance, ideal transformer), Unit VI (one-line
+  diagram, change of base, operator a, symmetrical components), Unit VII
+  (two-port, open/short tests, terminated two-port, interconnections), Units
+  II–III (p(t) vs θ, impedance→power triangle, adding loads, pf correction,
+  max power transfer, parallel/series resonance, RC filter with live waves).
+  Checked: every widget renders with no script errors (Chromium); Example
+  3.6.1 P = 15 737 W and 3.5.2 W₁/W₂ reproduce the book; edit round trip
+  (frame → regions → server swap → reopen) keeps every widget and equation;
+  `learnAdminSave_` in Node with stubs (markers, `<script>` refused,
+  unchanged = no write, backup kept).

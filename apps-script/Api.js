@@ -238,10 +238,24 @@ function route_(action, p, token) {
       return previewClass_(requireSession_(token, 'admin'), p.sectionId);
     case 'admin.preview.learn':
       requireSession_(token, 'admin');
-      return learnFor_(p.sectionId);
+      return learnFor_(p.sectionId, true);
     case 'admin.preview.learn.item':
       requireSession_(token, 'admin');
-      return learnItem_(p.sectionId, p.itemId);
+      return learnItem_(p.sectionId, p.itemId, true);
+    case 'admin.learn.source':
+      return learnAdminSource_(requireSession_(token, 'admin'), p);
+    case 'admin.learn.save':
+      return learnAdminSave_(requireSession_(token, 'admin'), p);
+    case 'admin.learn.item.update':
+      return learnAdminItemUpdate_(requireSession_(token, 'admin'), p);
+    case 'admin.learn.item.move':
+      return learnAdminItemMove_(requireSession_(token, 'admin'), p);
+    case 'admin.learn.item.remove':
+      return learnAdminItemRemove_(requireSession_(token, 'admin'), p);
+    case 'admin.learn.item.add':
+      return learnAdminItemAdd_(requireSession_(token, 'admin'), p);
+    case 'admin.learn.lesson.update':
+      return learnAdminLessonUpdate_(requireSession_(token, 'admin'), p);
     case 'admin.preview.material':
       requireSession_(token, 'admin');
       return getMaterialFile_(PREVIEW_SESSION_, p.sectionId, p.id || p.kind);

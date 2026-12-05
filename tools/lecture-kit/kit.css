@@ -1,0 +1,65 @@
+  :root { --violet: #7b4fc9; }
+  @media (prefers-color-scheme: dark) { :root { --violet: #b79cf2; } }
+  .eew { margin: 16px 0; }
+  .eew-on { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); overflow: hidden; }
+  .eew-head { background: var(--soft); border-bottom: 1px solid var(--line); padding: 8px 14px; font-weight: 650; font-size: 15px; }
+  .eew-badge { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase;
+    background: var(--accent); color: var(--bg); border-radius: 99px; padding: 1px 8px; margin-right: 6px; vertical-align: 2px; }
+  .eew-body { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; padding: 12px 14px; align-items: start; }
+  .eew-body.wide { grid-template-columns: 1fr; }
+  .eew-body.wide .eew-ctl { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; align-items: start; }
+  @media (max-width: 680px) { .eew-body.wide .eew-ctl { grid-template-columns: 1fr; } }
+  @media (max-width: 680px) { .eew-body { grid-template-columns: 1fr; } }
+  .eew-fig svg, .eew-fig1 svg { width: 100%; height: auto; display: block; }
+  .eew-fig .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  @media (max-width: 520px) { .eew-fig .two { grid-template-columns: 1fr; } }
+  .eew-still { padding: 10px 12px; }
+  .eew-cap, .eew-hint { font-size: 13px; color: var(--muted); text-align: center; padding: 0 12px 10px; }
+  .eew-hint { text-align: left; border-top: 1px dashed var(--line); padding-top: 8px; }
+  .eew-sl { display: grid; grid-template-columns: 92px 1fr 86px; gap: 8px; align-items: center; font-size: 13.5px; margin: 6px 0; }
+  .eew-sl-l { color: var(--muted); }
+  .eew-sl-v { font-variant-numeric: tabular-nums; font-weight: 650; text-align: right; }
+  .eew-sl input { width: 100%; accent-color: var(--accent); }
+  .eew-btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+  .eew-btns button { font-size: 13px; padding: 4px 10px; }
+  .eew-btns button.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+  .eew-ro { font-size: 13.5px; margin: 8px 0 0; }
+  .eew-ro th { width: 46%; font-weight: 600; }
+  .eew-ro td { font-variant-numeric: tabular-nums; }
+  .eew-ro tr.hi td { color: var(--accent); font-weight: 700; }
+  .eew-ro tr.warn td { color: var(--red); font-weight: 700; }
+  .eew-note { font-size: 13.5px; margin: 8px 0 0; padding: 6px 10px; border-radius: 8px; background: var(--soft); }
+  .eew-note.warn { color: var(--red); }
+  .eew-miss { padding: 10px; color: var(--muted); font-size: 13px; }
+  .eew-bars { display: grid; gap: 6px; margin-top: 6px; }
+  .eew-bar { display: grid; grid-template-columns: 34px 1fr 82px; gap: 6px; align-items: center; font-size: 13px; }
+  .eew-bar .t { position: relative; height: 16px; background: var(--soft); border: 1px solid var(--line); border-radius: 4px; }
+  .eew-bar .t i { position: absolute; top: 0; bottom: 0; background: var(--accent); }
+  .eew-bar .t i.neg { background: var(--red); }
+  .eew-bar .t b { position: absolute; top: -3px; bottom: -3px; left: 50%; width: 1.5px; background: var(--wire); }
+  .k-wire { stroke: var(--wire); stroke-width: 2.2; fill: none; stroke-linecap: round; }
+  .k-thin { stroke: var(--wire); stroke-width: 1.4; fill: none; }
+  .k-box { fill: var(--bg); stroke: var(--wire); stroke-width: 2.2; }
+  .k-meter { fill: var(--soft); stroke: var(--wire); stroke-width: 2; }
+  .k-cc { fill: var(--accent-soft); stroke: var(--wire); stroke-width: 1.6; }
+  .k-node { fill: var(--wire); }
+  .k-grid { stroke: var(--line); stroke-width: 1; fill: none; }
+  .k-lbl { fill: var(--text); font: 600 14px system-ui, sans-serif; }
+  .k-val { fill: var(--muted); font: 12.5px system-ui, sans-serif; }
+  .k-tiny { fill: var(--muted); font: 10.5px system-ui, sans-serif; }
+  .k-vl { font: 700 13.5px system-ui, sans-serif; }
+  .k-ang { fill: var(--gold); font: 700 12.5px system-ui, sans-serif; }
+  .k-cur { fill: var(--red); font: 700 13px system-ui, sans-serif; }
+  .k-wave { fill: none; stroke-width: 2.2; }
+  /* editor */
+  .ee-editing [data-edit] { outline: 2px dashed var(--gold); outline-offset: 6px; border-radius: 4px; }
+  .ee-editing [data-edit]:focus { outline-style: solid; }
+  .ee-editing [data-tex], .ee-editing [data-itex] { cursor: pointer; border-radius: 4px; }
+  .ee-editing [data-tex]:hover, .ee-editing [data-itex]:hover { background: var(--accent-soft); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .ee-editing .eew { outline: 2px dotted var(--blue); outline-offset: 2px; }
+  .ee-texbox { position: fixed; left: 50%; top: 20px; transform: translateX(-50%); z-index: 99; width: min(640px, 94vw);
+    background: var(--bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,.25); padding: 12px; }
+  .ee-texbox textarea { width: 100%; min-height: 70px; font: 14px ui-monospace, Menlo, Consolas, monospace; padding: 8px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--soft); color: var(--text); }
+  .ee-texbox .pv { min-height: 40px; padding: 8px; overflow-x: auto; }
+  .ee-texbox .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
