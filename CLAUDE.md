@@ -922,3 +922,12 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   (frame → regions → server swap → reopen) keeps every widget and equation;
   `learnAdminSave_` in Node with stubs (markers, `<script>` refused,
   unchanged = no write, backup kept).
+- **2026-12-07 00:22** — Data only: new **EE124 syllabus** on the June 2026
+  VPAA template (Rev 2): 5 COs rewritten with Bloom's verbs (CO1 Units I–II,
+  CO2 III, CO3 IV + VII, CO4 V + VI, CO5 lab; the old CO1/CO2 merged, the
+  two-port overlap of old CO3/CO5 removed), DLOs in base-form verbs, Chair
+  Rigor G. Gabur. Drive (EE124 folder): `1tAtsWkFYRdSMgXUWlJxKDptsBE-JxHv7`
+  (.docx), `1bcSylv5O9X_r1YH5EFq9S4gncIC2DJ77` (.pdf). Added as a **hidden**
+  Syllabus material to BSEE 2-A and 2-B (Materials rows 29–30) until the
+  owner shows it. Built by keeping the template's header/footer/styles and
+  writing a new body (the header's typed "of 9" is now a NUMPAGES field).
