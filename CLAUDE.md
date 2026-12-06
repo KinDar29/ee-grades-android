@@ -962,7 +962,7 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   Syllabus material to BSEE 2-A and 2-B (Materials rows 29–30) until the
   owner shows it. Built by keeping the template's header/footer/styles and
   writing a new body (the header's typed "of 9" is now a NUMPAGES field).
-- **2026-12-07 01:10** — Portal deployment version 46: **learning progress**
+- **2026-12-07 00:39** — Portal deployment version 46 (live; /exec sign-in page checked): **learning progress**
   (% per unit for students and admin), **unit self-assessment** (opens at
   100%, 1–5 per "I can …" statement, ≤ 3 → redo advice with the linked
   exercises), **unit lock** (next unit opens after the self-assessment;
