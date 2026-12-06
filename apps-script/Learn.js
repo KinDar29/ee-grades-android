@@ -112,7 +112,7 @@ function studentLearn_(session, sectionId) {
   var me = String(session.id).toLowerCase(), sid = str_(sectionId);
   var enrolled = enrollmentsForStudent_(me).some(function (en) { return en.sectionId === sid; });
   if (!enrolled) throw new Error('You are not enrolled in this class.');
-  return learnFor_(sid);
+  return learnWithProgress_(learnFor_(sid), me);
 }
 
 /* ------------------------------- content -------------------------------- */
@@ -184,6 +184,12 @@ function studentLearnItem_(session, sectionId, itemId) {
   var me = String(session.id).toLowerCase(), sid = str_(sectionId);
   var enrolled = enrollmentsForStudent_(me).some(function (en) { return en.sectionId === sid; });
   if (!enrolled) throw new Error('You are not enrolled in this class.');
+  var d = learnFor_(sid);
+  var hit = learnFindItem_(d.units, itemId);
+  if (hit && learnLockOn_()) {
+    var st = learnStatus_(d.units, learnOutcomes_(d.section.subjectId), me, d.section.subjectId, null, true);
+    if (st.units[hit.unit.no] && st.units[hit.unit.no].locked) throw new Error(learnLockedMessage_(d.units, hit.unit.no));
+  }
   return learnItem_(sid, itemId);
 }
 
@@ -433,4 +439,364 @@ function learnAdminLessonUpdate_(session, p) {
     });
     return { ok: true };
   });
+}
+
+/* ==========================================================================
+ *  PROGRESS · UNIT SELF-ASSESSMENT · UNIT LOCK
+ * ==========================================================================
+ *  Completion of a unit = its countable items done:
+ *    LECTURE (topic)            counts when opened
+ *    EXERCISE (topic)           counts when passed: every answer right once,
+ *                               without "Show answers" (reported by the frame)
+ *    SUPP item (board problems) counts when opened
+ *  Videos and hidden items don't count.
+ *
+ *  Master tabs
+ *    UnitOutcomes   per subject + unit: the self-assessment statements
+ *                   ("I can …"), their CO and the practice item IDs. Data:
+ *                   edit the sheet to change them, no redeploy.
+ *    LearnProgress  one row per student + item (Kind OPENED | PASSED)
+ *    UnitSelfAssess one row per answer (Ratings JSON {no: 1-5}); the latest
+ *                   row per student + unit counts. Ratings are stored as
+ *                   given; a rating of 3 or below gets "redo the exercises"
+ *                   advice on the page, never a block.
+ *    LearnUnlocks   admin overrides of the unit lock, per student + unit
+ *  Lock (Settings LEARN_UNIT_LOCK, blank = on): a unit opens when the unit
+ *  before it has its self-assessment answered (or it has no statements), or
+ *  the admin unlocked it for that student.
+ * ========================================================================== */
+
+LEARN.OUTCOMES = 'UnitOutcomes';
+LEARN.PROGRESS = 'LearnProgress';
+LEARN.ASSESS = 'UnitSelfAssess';
+LEARN.UNLOCKS = 'LearnUnlocks';
+LEARN.LOW = 3;
+
+SCHEMA[LEARN.OUTCOMES] = ['Subject ID', 'Unit No', 'No', 'Statement', 'CO', 'Practice', 'Visible'];
+SCHEMA[LEARN.PROGRESS] = ['Student ID', 'Section ID', 'Subject ID', 'Unit No', 'Item ID', 'Kind', 'At'];
+SCHEMA[LEARN.ASSESS] = ['Student ID', 'Section ID', 'Subject ID', 'Unit No', 'Ratings', 'Average', 'Low', 'Submitted At'];
+SCHEMA[LEARN.UNLOCKS] = ['Student ID', 'Subject ID', 'Unit No', 'By', 'At'];
+
+function learnLockOn_() {
+  var v = str_(settings_()['LEARN_UNIT_LOCK']);
+  return v === '' || bool_(v);
+}
+
+/** Self-assessment statements per unit no for a subject. */
+function learnOutcomes_(subjectId) {
+  var sh = master_().getSheetByName(LEARN.OUTCOMES);
+  var out = {};
+  if (!sh) return out;
+  readTable_(sh).rows.forEach(function (r) {
+    if (str_(r['Subject ID']) !== str_(subjectId)) return;
+    if (str_(r['Visible']) && !bool_(r['Visible'])) return;
+    var u = Number(r['Unit No']) || 0;
+    (out[u] = out[u] || []).push({
+      no: Number(r['No']) || 0, text: str_(r['Statement']), co: str_(r['CO']).toUpperCase(),
+      practice: str_(r['Practice']).split(/[,\s]+/).filter(String)
+    });
+  });
+  Object.keys(out).forEach(function (u) { out[u].sort(function (a, b) { return a.no - b.no; }); });
+  return out;
+}
+
+/** Countable items per unit: [{id, unit, need: 'OPENED'|'PASSED'}]. */
+function learnCountable_(units) {
+  var list = [];
+  units.forEach(function (u) {
+    u.topics.forEach(function (t) {
+      if (t.kind === 'LAB' || t.hidden) return;
+      var supp = t.kind === 'SUPP';
+      (t.lectures || []).forEach(function (it) { if (!it.hidden) list.push({ id: it.id, unit: u.no, need: 'OPENED' }); });
+      (t.exercises || []).forEach(function (it) { if (!it.hidden) list.push({ id: it.id, unit: u.no, need: supp ? 'OPENED' : 'PASSED' }); });
+    });
+  });
+  return list;
+}
+
+/** Rows of a master tab for one student (+ subject), read once per request. */
+function learnRowsFor_(tabName, studentId, subjectId) {
+  var sh = master_().getSheetByName(tabName);
+  if (!sh) return [];
+  var me = String(studentId).toLowerCase();
+  return readTable_(sh).rows.filter(function (r) {
+    return str_(r['Student ID']).toLowerCase() === me && (!subjectId || str_(r['Subject ID']) === str_(subjectId));
+  });
+}
+
+/**
+ * Everything the pages need about one student's progress in a subject.
+ * rows: optional pre-read {progress, assess, unlocks} (admin view reads once for all).
+ */
+function learnStatus_(units, outcomes, studentId, subjectId, rows, lockOn) {
+  rows = rows || {
+    progress: learnRowsFor_(LEARN.PROGRESS, studentId, subjectId),
+    assess: learnRowsFor_(LEARN.ASSESS, studentId, subjectId),
+    unlocks: learnRowsFor_(LEARN.UNLOCKS, studentId, subjectId)
+  };
+  var done = {};
+  rows.progress.forEach(function (r) {
+    var id = str_(r['Item ID']), k = str_(r['Kind']).toUpperCase();
+    if (k === 'PASSED' || !done[id]) done[id] = k;
+  });
+  var latest = {};
+  rows.assess.forEach(function (r) {
+    var u = Number(r['Unit No']) || 0;
+    var at = r['Submitted At'] instanceof Date ? Utilities.formatDate(r['Submitted At'], APP.TIMEZONE, 'yyyy-MM-dd HH:mm') : str_(r['Submitted At']);
+    {   // rows are in the order they were answered: the last one counts
+      var ratings = {};
+      try { ratings = JSON.parse(str_(r['Ratings'])) || {}; } catch (e) { ratings = {}; }
+      latest[u] = { at: at, ratings: ratings, average: Number(r['Average']) || null };
+    }
+  });
+  var unlocked = {};
+  rows.unlocks.forEach(function (r) { unlocked[Number(r['Unit No']) || 0] = true; });
+
+  var countable = learnCountable_(units);
+  var items = {};
+  countable.forEach(function (c) {
+    var st = done[c.id];
+    items[c.id] = { need: c.need, done: c.need === 'OPENED' ? !!st : st === 'PASSED', state: st || '' };
+  });
+  var out = { items: items, units: {} }, prevLocked = false, prevBlocks = false;
+  units.forEach(function (u) {
+    var mine = countable.filter(function (c) { return c.unit === u.no; });
+    var n = mine.filter(function (c) { return items[c.id].done; }).length;
+    var oc = outcomes[u.no] || [];
+    var a = latest[u.no] || null;
+    var locked = lockOn && !unlocked[u.no] && (prevLocked || prevBlocks);
+    out.units[u.no] = {
+      total: mine.length, done: n, pct: mine.length ? Math.round(n / mine.length * 100) : 0,
+      hasAssessment: oc.length > 0, assessed: !!a, ratings: a ? a.ratings : null, average: a ? a.average : null,
+      assessedAt: a ? a.at : '', locked: locked, unlocked: !!unlocked[u.no],
+      canAssess: oc.length > 0 && !locked && mine.length > 0 && n === mine.length
+    };
+    prevLocked = locked;
+    prevBlocks = oc.length > 0 && !a;
+  });
+  var tot = countable.length, dn = countable.filter(function (c) { return items[c.id].done; }).length;
+  out.overall = { total: tot, done: dn, pct: tot ? Math.round(dn / tot * 100) : 0 };
+  return out;
+}
+
+/** Adds outcomes + the student's progress to a learnFor_ result. */
+function learnWithProgress_(d, studentId) {
+  var outcomes = learnOutcomes_(d.section.subjectId);
+  d.units.forEach(function (u) { u.outcomes = outcomes[u.no] || []; });
+  d.lowRating = LEARN.LOW;
+  d.progress = studentId ? learnStatus_(d.units, outcomes, studentId, d.section.subjectId, null, learnLockOn_()) : null;
+  return d;
+}
+
+function learnFindItem_(units, itemId) {
+  var hit = null;
+  units.forEach(function (u) {
+    u.topics.forEach(function (t) {
+      [].concat(t.lectures || [], t.exercises || []).forEach(function (it) {
+        if (it.id === str_(itemId)) hit = { unit: u, topic: t, item: it, type: (t.lectures || []).indexOf(it) > -1 ? 'LECTURE' : 'EXERCISE' };
+      });
+    });
+  });
+  return hit;
+}
+
+function learnEnrolled_(session, sectionId) {
+  var me = String(session.id).toLowerCase(), sid = str_(sectionId);
+  if (!enrollmentsForStudent_(me).some(function (en) { return en.sectionId === sid; })) throw new Error('You are not enrolled in this class.');
+  return me;
+}
+
+function learnLockedMessage_(units, unitNo) {
+  var prev = null;
+  units.forEach(function (u, i) { if (u.no === unitNo && i > 0) prev = units[i - 1]; });
+  return 'Unit ' + (ROMAN_[unitNo] || unitNo) + ' opens after you answer the' +
+    (prev ? ' Unit ' + prev.roman : '') + ' self-assessment (at the end of the unit, once every lecture and exercise is done).';
+}
+
+/** student.learn.mark {sectionId, itemId, kind: OPENED|PASSED} */
+function studentLearnMark_(session, p) {
+  var me = learnEnrolled_(session, p.sectionId);
+  var d = learnFor_(p.sectionId);
+  var hit = learnFindItem_(d.units, p.itemId);
+  if (!hit || hit.topic.kind === 'LAB') throw new Error('This item is not available.');
+  var kind = str_(p.kind).toUpperCase();
+  var need = hit.type === 'EXERCISE' && hit.topic.kind !== 'SUPP' ? 'PASSED' : 'OPENED';
+  if (kind !== 'OPENED' && kind !== 'PASSED') throw new Error('Unknown progress kind.');
+  if (kind === 'PASSED' && need !== 'PASSED') kind = 'OPENED';
+  var outcomes = learnOutcomes_(d.section.subjectId);
+  var lockOn = learnLockOn_();
+  var rows = {
+    progress: learnRowsFor_(LEARN.PROGRESS, me, d.section.subjectId),
+    assess: learnRowsFor_(LEARN.ASSESS, me, d.section.subjectId),
+    unlocks: learnRowsFor_(LEARN.UNLOCKS, me, d.section.subjectId)
+  };
+  var st = learnStatus_(d.units, outcomes, me, d.section.subjectId, rows, lockOn);
+  if (st.units[hit.unit.no] && st.units[hit.unit.no].locked) throw new Error(learnLockedMessage_(d.units, hit.unit.no));
+  var already = rows.progress.some(function (r) {
+    return str_(r['Item ID']) === hit.item.id && (str_(r['Kind']).toUpperCase() === kind || str_(r['Kind']).toUpperCase() === 'PASSED');
+  });
+  if (!already) {
+    var row = { 'Student ID': me, 'Section ID': str_(p.sectionId), 'Subject ID': d.section.subjectId,
+      'Unit No': hit.unit.no, 'Item ID': hit.item.id, 'Kind': kind, 'At': nowStamp_() };
+    appendObject_(tab_(LEARN.PROGRESS), row);    // no script lock: one row, many students at once
+    row._row = 0;
+    rows.progress.push(row);
+    st = learnStatus_(d.units, outcomes, me, d.section.subjectId, rows, lockOn);
+  }
+  return { progress: st, recorded: !already, itemId: hit.item.id, unitNo: hit.unit.no };
+}
+
+/** student.learn.assess {sectionId, unitNo, ratings: {no: 1-5}} */
+function studentLearnAssess_(session, p) {
+  var me = learnEnrolled_(session, p.sectionId);
+  var d = learnWithProgress_(learnFor_(p.sectionId), me);
+  var unitNo = Number(p.unitNo) || 0;
+  var u = d.units.filter(function (x) { return x.no === unitNo; })[0];
+  if (!u || !u.outcomes.length) throw new Error('This unit has no self-assessment.');
+  var st = d.progress.units[unitNo];
+  if (st.locked) throw new Error(learnLockedMessage_(d.units, unitNo));
+  if (!st.canAssess) throw new Error('Finish every lecture and exercise of Unit ' + u.roman + ' first (' + st.done + ' of ' + st.total + ' done).');
+  var given = p.ratings || {}, ratings = {}, low = [], sum = 0;
+  u.outcomes.forEach(function (o) {
+    var v = Number(given[o.no]);
+    if (!(v >= 1 && v <= 5 && Math.round(v) === v)) throw new Error('Rate every statement from 1 to 5.');
+    ratings[o.no] = v; sum += v;
+    if (v <= LEARN.LOW) low.push(o.no);
+  });
+  var avg = round_(sum / u.outcomes.length, 2);
+  appendObject_(tab_(LEARN.ASSESS), {
+    'Student ID': me, 'Section ID': str_(p.sectionId), 'Subject ID': d.section.subjectId, 'Unit No': unitNo,
+    'Ratings': JSON.stringify(ratings), 'Average': avg, 'Low': low.join(','), 'Submitted At': nowStamp_()
+  });
+  logAction_(session.id, session.role, 'UNIT_SELF_ASSESS', str_(p.sectionId), { unit: unitNo, average: avg, low: low.join(',') });
+  return learnWithProgress_(learnFor_(p.sectionId), me);
+}
+
+/* ------------------------------ admin view ------------------------------- */
+
+/** admin.learn.progress {sectionId}: every enrolled student × unit. */
+function adminLearnProgress_(session, sectionId) {
+  var d = learnFor_(sectionId);
+  var outcomes = learnOutcomes_(d.section.subjectId);
+  d.units.forEach(function (u) { u.outcomes = outcomes[u.no] || []; });
+  var subject = d.section.subjectId, lockOn = learnLockOn_();
+  var byStudent = function (tabName) {
+    var sh = master_().getSheetByName(tabName), m = {};
+    if (!sh) return m;
+    readTable_(sh).rows.forEach(function (r) {
+      if (str_(r['Subject ID']) !== subject) return;
+      var k = str_(r['Student ID']).toLowerCase();
+      (m[k] = m[k] || []).push(r);
+    });
+    return m;
+  };
+  var prog = byStudent(LEARN.PROGRESS), asmt = byStudent(LEARN.ASSESS), unl = byStudent(LEARN.UNLOCKS);
+  var names = {};
+  readTable_(tab_(TAB.STUDENTS)).rows.forEach(function (r) {
+    names[str_(r['Student ID']).toLowerCase()] = { last: str_(r['Last Name']), first: str_(r['First Name']), id: str_(r['Student ID']) };
+  });
+  var ids = readTable_(tab_(TAB.ENROLLMENTS)).rows.filter(function (r) { return str_(r['Section ID']) === str_(sectionId); })
+    .map(function (r) { return str_(r['Student ID']).toLowerCase(); });
+  var students = ids.map(function (k) {
+    var st = learnStatus_(d.units, outcomes, k, subject, { progress: prog[k] || [], assess: asmt[k] || [], unlocks: unl[k] || [] }, lockOn);
+    var n = names[k] || { last: k, first: '', id: k };
+    var units = {};
+    Object.keys(st.units).forEach(function (no) {
+      var x = st.units[no];
+      var low = [];
+      if (x.ratings) Object.keys(x.ratings).forEach(function (o) { if (Number(x.ratings[o]) <= LEARN.LOW) low.push(Number(o)); });
+      units[no] = { pct: x.pct, done: x.done, total: x.total, assessed: x.assessed, average: x.average, ratings: x.ratings,
+        low: low, locked: x.locked, unlocked: x.unlocked, assessedAt: x.assessedAt };
+    });
+    return { id: n.id, lastName: n.last, firstName: n.first, overall: st.overall, units: units };
+  });
+  students.sort(function (a, b) { return (a.lastName + a.firstName).toLowerCase() < (b.lastName + b.firstName).toLowerCase() ? -1 : 1; });
+  return {
+    section: d.section, lockOn: lockOn, lowRating: LEARN.LOW,
+    units: d.units.map(function (u) { return { no: u.no, roman: u.roman, title: u.title, outcomes: u.outcomes }; }),
+    students: students
+  };
+}
+
+/** admin.learn.unlock {sectionId, studentId, unitNo} */
+function adminLearnUnlock_(session, p) {
+  var sec = getSectionRecord_(p.sectionId);
+  var sid = str_(p.studentId).toLowerCase(), unitNo = Number(p.unitNo) || 0;
+  if (!sid || !unitNo) throw new Error('Choose a student and a unit.');
+  return withLock_(function () {
+    appendObject_(tab_(LEARN.UNLOCKS), { 'Student ID': sid, 'Subject ID': sec.subjectId, 'Unit No': unitNo, 'By': session.id, 'At': nowStamp_() });
+    logAction_(session.id, session.role, 'LEARN_UNLOCK', sec.id, { student: sid, unit: unitNo });
+    return adminLearnProgress_(session, p.sectionId);
+  });
+}
+
+/**
+ * Per-student CO ratings from the unit self-assessments, in the shape of the
+ * workbook's Indirect tab (readCourseWorkbook_ → indirect.students): ratings
+ * per CO = mean of the student's latest ratings of that CO's statements,
+ * %CO = rating / 5 × 100. Returns null when nobody has answered yet.
+ */
+function unitIndirectFor_(subjectId) {
+  var outcomes = learnOutcomes_(subjectId);
+  var coOf = {}, statements = [];
+  Object.keys(outcomes).forEach(function (u) {
+    outcomes[u].forEach(function (o) {
+      coOf[u + ':' + o.no] = o.co;
+      statements.push({ co: o.co, text: 'Unit ' + (ROMAN_[Number(u)] || u) + ' · ' + o.text });
+    });
+  });
+  var sh = master_().getSheetByName(LEARN.ASSESS);
+  if (!sh) return null;
+  var latest = {};
+  readTable_(sh).rows.forEach(function (r) {
+    if (str_(r['Subject ID']) !== str_(subjectId)) return;
+    var k = str_(r['Student ID']).toLowerCase() + '|' + (Number(r['Unit No']) || 0);
+    latest[k] = { row: r };   // rows are in answer order: the last one counts
+  });
+  var per = {};
+  Object.keys(latest).forEach(function (k) {
+    var sid = k.split('|')[0], unit = k.split('|')[1], ratings = {};
+    try { ratings = JSON.parse(str_(latest[k].row['Ratings'])) || {}; } catch (e) { ratings = {}; }
+    var s = per[sid] = per[sid] || { id: sid, sums: {}, counts: {} };
+    Object.keys(ratings).forEach(function (no) {
+      var co = coOf[unit + ':' + no];
+      if (!co) return;
+      s.sums[co] = (s.sums[co] || 0) + Number(ratings[no]);
+      s.counts[co] = (s.counts[co] || 0) + 1;
+    });
+  });
+  var ids = Object.keys(per);
+  if (!ids.length) return null;
+  return {
+    statements: statements,
+    students: ids.map(function (sid) {
+      var s = per[sid], ratings = {}, pct = {}, all = [];
+      Object.keys(s.sums).forEach(function (co) {
+        ratings[co] = round_(s.sums[co] / s.counts[co], 2);
+        pct[co] = round_(ratings[co] / 5 * 100, 2);
+        all.push(pct[co]);
+      });
+      return { id: sid, ratings: ratings, pct: pct, total: all.length ? round_(all.reduce(function (a, b) { return a + b; }, 0) / all.length, 2) : null };
+    })
+  };
+}
+
+/**
+ * Puts the unit self-assessments in place of the workbook's Indirect tab
+ * (owner's choice: they replace the Google Form survey) when the class's
+ * subject has any. Students are matched to the workbook by student number.
+ */
+function applyUnitIndirect_(course, subjectId) {
+  var ui = unitIndirectFor_(subjectId);
+  if (!ui) return course;
+  var byId = {};
+  course.direct.students.forEach(function (s) { if (s.id) byId[str_(s.id).toLowerCase()] = s; });
+  course.indirect = { students: ui.students.filter(function (s) { return byId[s.id]; }).map(function (s) {
+    return { name: byId[s.id].name, ratings: s.ratings, pct: s.pct, total: s.total };
+  }) };
+  var known = {};
+  course.cos.forEach(function (c) { known[c.co] = true; });
+  course.statements = ui.statements.filter(function (x) { return known[x.co]; });
+  course.indirectSource = 'UNIT_SELF_ASSESSMENT';
+  return course;
 }

@@ -22,7 +22,7 @@ function call(action, payload) {
   var p = (S.preview && /^student\./.test(action)) ? previewCall(action, payload) : realCall(action, payload);
   // Anything that may have changed data drops every saved page (even on failure:
   // it may have half-written), so the next screen is read fresh.
-  if (!READ_ACTIONS.test(action)) p.then(cacheClear, cacheClear);
+  if (!READ_ACTIONS.test(action) && action !== 'student.learn.mark') p.then(cacheClear, cacheClear);
   return p;
 }
 
@@ -884,6 +884,170 @@ function learnCountText(t) {
   var n = (t.videos || []).length + (t.lectures || []).length + (t.exercises || []).length;
   return n ? n + ' item' + (n === 1 ? '' : 's') : 'Nothing posted yet';
 }
+/* ---- progress, unit lock, self-assessment (Learn.js "PROGRESS") ---- */
+var ROMAN_JS = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+function learnUnitSt(d, no) { return d && d.progress && d.progress.units ? d.progress.units[no] : null; }
+function learnItemSt(d, id) { return d && d.progress && d.progress.items ? d.progress.items[id] : null; }
+function learnBar(pct) { return '<span class="lp-bar" title="' + pct + '% done"><span style="width:' + Math.max(0, Math.min(100, pct)) + '%"></span></span>'; }
+function learnPctHtml(st) {
+  if (!st || !st.total) return '';
+  return '<span class="lp">' + learnBar(st.pct) + '<span class="lp-n">' + st.pct + '%</span></span>';
+}
+function learnDoneChip(d, it) {
+  var x = learnItemSt(d, it.id);
+  if (!x) return '';
+  if (x.done) return '<span class="badge ok">✓ Done</span>';
+  return x.need === 'PASSED' ? '<span class="badge muted-b">Not passed yet</span>' : '<span class="badge muted-b">Not opened</span>';
+}
+function learnSetProgress(sectionId, prog) {
+  var d = S.learn[sectionId];
+  if (!d || !prog) return;
+  d.progress = prog;
+  cachePut('student.learn', { sectionId: sectionId }, d);
+}
+/** Records an opened lecture / passed exercise once; quiet on failure. */
+function learnMark(sectionId, itemId, kind) {
+  if (S.preview) return Promise.resolve(null);
+  var d = S.learn[sectionId], x = learnItemSt(d, itemId);
+  if (!x || x.done || (kind === 'OPENED' && x.need !== 'OPENED')) return Promise.resolve(null);
+  return call('student.learn.mark', { sectionId: sectionId, itemId: itemId, kind: kind }).then(function (r) {
+    learnSetProgress(sectionId, r.progress);
+    return r;
+  }).catch(function () { return null; });
+}
+function learnUnitLocked(d, u) {
+  var st = learnUnitSt(d, u.no);
+  return !!(st && st.locked);
+}
+function learnLockedText(d, u) {
+  var i = d.units.indexOf(u), prev = i > 0 ? d.units[i - 1] : null;
+  return 'Unit ' + u.roman + ' opens after you answer the ' + (prev ? 'Unit ' + prev.roman + ' ' : '') +
+    'self-assessment. It appears at the end of the unit once every lecture and exercise is done.';
+}
+/** Items of a unit that still count against completion. */
+function learnRemaining(d, u) {
+  var out = [];
+  u.topics.forEach(function (t) {
+    [].concat(t.lectures || [], t.exercises || []).forEach(function (it) {
+      var x = learnItemSt(d, it.id);
+      if (x && !x.done) out.push({ it: it, topic: t, need: x.need });
+    });
+  });
+  return out;
+}
+var LEARN_SCALE = [
+  [1, 'I can’t do this yet'], [2, 'Only with a lot of help'], [3, 'With some help'],
+  [4, 'On my own'], [5, 'On my own, and I can explain it to a classmate']
+];
+function learnFindItemIn(d, itemId) {
+  var hit = null;
+  d.units.forEach(function (u) { u.topics.forEach(function (t) {
+    [].concat(t.lectures || [], t.exercises || []).forEach(function (it) { if (it.id === itemId) hit = { u: u, t: t, it: it }; });
+  }); });
+  return hit;
+}
+/** The self-assessment card at the end of a unit page. */
+function learnAssessCard(d, u) {
+  if (!u.outcomes || !u.outcomes.length) return '';
+  var st = learnUnitSt(d, u.no);
+  var head = '<div class="card learn-assess" id="learnAssess"><div class="card-head"><h3>🪞 Unit ' + esc(u.roman) + ' self-assessment</h3></div><div class="card-body">';
+  if (S.preview || !st) {
+    return head + '<p class="small muted" style="margin-top:0">Students rate each statement from 1 to 5 once every lecture and exercise of the unit is done' +
+      ' (the next unit opens after they answer). Ratings of ' + d.lowRating + ' or below get advice to redo the linked exercises.</p>' +
+      learnOutcomeList(d, u, null) + '</div></div>';
+  }
+  if (st.locked) return '';
+  var body = '';
+  if (st.assessed) {
+    var low = u.outcomes.filter(function (o) { return Number(st.ratings[o.no]) <= d.lowRating; });
+    body += '<p class="small" style="margin-top:0">Your answers' + (st.assessedAt ? ' (' + esc(st.assessedAt) + ')' : '') + ':</p>' + learnOutcomeList(d, u, st.ratings);
+    if (low.length) {
+      body += '<div class="alert warn" style="margin-top:12px"><span class="ic">!</span><div><b>Not there yet on ' + low.length + ' statement' + (low.length === 1 ? '' : 's') + '.</b> ' +
+        'Go back to the exercises under each one marked ↻, do them again with new numbers until you get every answer right without “Show answers”, then answer the self-assessment again. ' +
+        'If it still doesn’t click, bring your questions to consultation.</div></div>';
+    } else {
+      body += '<div class="alert ok" style="margin-top:12px"><span class="ic">✓</span><div>You rated yourself 4 or 5 on everything. Keep the supplementary problems for review before the exam.</div></div>';
+    }
+    body += '<div class="row" style="margin-top:10px"><div class="spacer"></div><button class="btn sm" data-assess="' + u.no + '">Answer again</button></div>';
+  } else if (st.canAssess) {
+    body += '<p style="margin-top:0">You finished every lecture and exercise of Unit ' + esc(u.roman) + '. Rate how well you can do each of these now — be honest: ' +
+      'it doesn’t change your grade, and it shows you (and your instructor) what to practise.' +
+      (d.units.indexOf(u) < d.units.length - 1 ? ' The next unit opens after you answer.' : '') + '</p>' +
+      '<button class="btn primary" data-assess="' + u.no + '">Answer the self-assessment</button>';
+  } else {
+    var rem = learnRemaining(d, u);
+    body += '<p style="margin-top:0">🔒 Opens when every lecture and exercise of this unit is done — <b>' + st.done + ' of ' + st.total + '</b> so far.</p>' +
+      (rem.length ? '<div class="small muted">Still to do:</div><div class="learn-todo">' + rem.slice(0, 12).map(function (r) {
+        return '<button class="btn ghost sm" data-todo="' + esc(r.it.id) + '" data-todo-topic="' + esc(r.topic.id) + '">' +
+          (r.need === 'PASSED' ? '✏️ ' : '🎓 ') + esc(r.topic.kind === 'SUPP' ? 'Supplementary problems' : (r.topic.no ? r.topic.no + ' · ' : '') + r.it.title) + '</button>';
+      }).join('') + (rem.length > 12 ? '<span class="small muted">… and ' + (rem.length - 12) + ' more</span>' : '') + '</div>' : '');
+  }
+  return head + body + '</div></div>';
+}
+function learnOutcomeList(d, u, ratings) {
+  return '<ol class="learn-outcomes">' + u.outcomes.map(function (o) {
+    var r = ratings ? Number(ratings[o.no]) : null, low = r !== null && r <= d.lowRating;
+    var practice = (o.practice || []).map(function (id) { return learnFindItemIn(d, id); }).filter(Boolean);
+    return '<li class="' + (low ? 'low' : '') + '"><div class="lo-row"><span class="lo-text">' + esc(o.text) + ' <span class="badge">' + esc(o.co) + '</span></span>' +
+      (r ? '<span class="lo-rate r' + r + '" title="' + esc((LEARN_SCALE[r - 1] || [])[1] || '') + '">' + r + '/5</span>' : '') + '</div>' +
+      (practice.length && (low || !ratings) ? '<div class="lo-practice">' + (low ? '↻ Redo: ' : 'Practice: ') + practice.map(function (h) {
+        var x = learnItemSt(d, h.it.id);
+        return '<button class="linkish" data-todo="' + esc(h.it.id) + '" data-todo-topic="' + esc(h.t.id) + '">' + esc(h.it.title) + (x && x.done && !low ? ' ✓' : '') + '</button>';
+      }).join(' · ') + '</div>' : '') + '</li>';
+  }).join('') + '</ol>';
+}
+function learnAssessDialog(sectionId, unitNo) {
+  var d = S.learn[sectionId];
+  var u = d.units.filter(function (x) { return x.no === unitNo; })[0];
+  openModal({
+    title: 'Unit ' + u.roman + ' self-assessment',
+    body: '<p class="small muted" style="margin-top:0">How well can you do each of these right now? 1 = I can’t do this yet · 5 = on my own, and I can explain it to a classmate.</p>' +
+      u.outcomes.map(function (o) {
+        return '<div class="sa-item"><div class="sa-q"><b>' + o.no + '.</b> ' + esc(o.text) + '</div><div class="sa-scale" role="radiogroup">' +
+          LEARN_SCALE.map(function (sc) {
+            return '<label title="' + esc(sc[1]) + '"><input type="radio" name="sa' + o.no + '" value="' + sc[0] + '"><span>' + sc[0] + '</span></label>';
+          }).join('') + '</div><div class="sa-hint small muted"></div></div>';
+      }).join(''),
+    footer: '<button class="btn" data-close="1">Cancel</button><button class="btn primary" id="saSend">Submit</button>',
+    onMount: function (root, close) {
+      root.addEventListener('change', function (e) {
+        var inp = e.target;
+        if (inp.type !== 'radio') return;
+        inp.closest('.sa-item').querySelector('.sa-hint').textContent = (LEARN_SCALE[Number(inp.value) - 1] || [])[1] || '';
+      });
+      root.querySelector('#saSend').addEventListener('click', function () {
+        var ratings = {}, missing = 0, b = this;
+        u.outcomes.forEach(function (o) {
+          var c = root.querySelector('input[name="sa' + o.no + '"]:checked');
+          if (c) ratings[o.no] = Number(c.value); else missing++;
+        });
+        if (missing) { toast('Rate every statement (' + missing + ' left).', 'error'); return; }
+        b.disabled = true;
+        call('student.learn.assess', { sectionId: sectionId, unitNo: unitNo, ratings: ratings }).then(function (nd) {
+          S.learn[sectionId] = nd;
+          cachePut('student.learn', { sectionId: sectionId }, nd);
+          close();
+          var low = u.outcomes.filter(function (o) { return ratings[o.no] <= nd.lowRating; }).length;
+          toast(low ? 'Saved. Some statements need more practice — see the advice below.' : 'Saved. Well done!');
+          renderLearnUnit(sectionId, unitNo, true);
+        }).catch(function (err) { b.disabled = false; toast(err.message, 'error'); });
+      });
+    }
+  });
+}
+/** Click handler shared by the unit page and the class card. */
+function learnAssessClicks(sectionId, e) {
+  var a = e.target.closest('[data-assess]');
+  if (a) { learnAssessDialog(sectionId, Number(a.dataset.assess)); return true; }
+  var t = e.target.closest('[data-todo]');
+  if (t) {
+    var d = S.learn[sectionId], h = learnFindItemIn(d, t.dataset.todo);
+    if (h) renderLearnItem(sectionId, h.u.no, h.t.id, h.it.id);
+    return true;
+  }
+  return false;
+}
+
 function learnCardHtml() {
   return '<div class="card learn-card" id="learnCard"><div class="card-head"><h3>📚 Learning space</h3></div>' +
     '<div class="card-body" id="learnBody"><div class="loading"><span class="spinner"></span> Loading the units…</div></div></div>';
@@ -893,9 +1057,17 @@ function fillLearnCard(sectionId) {
     var box = $('#learnBody');
     if (!box) return;
     if (!d.units.length) { box.innerHTML = '<p class="small muted" style="margin:0">The units for this course will appear here.</p>'; return; }
-    box.innerHTML = d.units.map(function (u) {
+    var ov = d.progress && d.progress.overall;
+    box.innerHTML = (ov && ov.total ? '<div class="learn-overall"><span>Your progress</span>' + learnBar(ov.pct) + '<b>' + ov.pct + '%</b><span class="small muted">' + ov.done + ' of ' + ov.total + ' lectures and exercises</span></div>' : '') +
+      d.units.map(function (u) {
+      var st = learnUnitSt(d, u.no), locked = st && st.locked;
+      var tag = !st ? '<span class="small muted">' + u.topics.length + ' topic' + (u.topics.length === 1 ? '' : 's') + '</span>'
+        : locked ? '<span class="small muted">🔒 Locked</span>'
+        : learnPctHtml(st) + (st.hasAssessment ? (st.assessed ? '<span class="badge ok" title="Self-assessment answered">🪞 ✓</span>' : st.canAssess ? '<span class="badge warn">🪞 Due</span>' : '') : '');
+      if (locked) return '<div class="learn-unit locked"><div class="lu-row"><span class="u-no">Unit ' + esc(u.roman) + '</span><span class="u-title">' + esc(u.title) + '</span>' + tag + '</div>' +
+        '<div class="small muted" style="padding:0 14px 10px 34px">' + esc(learnLockedText(d, u)) + '</div></div>';
       return '<details class="learn-unit"><summary><span class="u-no">Unit ' + esc(u.roman) + '</span>' +
-        '<span class="u-title">' + esc(u.title) + '</span><span class="small muted">' + u.topics.length + ' topic' + (u.topics.length === 1 ? '' : 's') + '</span></summary>' +
+        '<span class="u-title">' + esc(u.title) + '</span>' + tag + '</summary>' +
         '<div class="learn-topics">' + u.topics.map(function (t) {
           if (t.kind === 'SUPP') return '<button class="learn-topic learn-supp" data-topic="' + esc(t.id) + '" data-unit="' + u.no + '">' +
             '<span class="t-no">📝</span><span class="t-title">' + esc(t.title) + '</span><span class="chev">›</span></button>';
@@ -906,6 +1078,7 @@ function fillLearnCard(sectionId) {
         '<button class="btn sm" data-openunit="' + u.no + '" style="margin-top:8px">Open Unit ' + esc(u.roman) + ' →</button></div></details>';
     }).join('');
     box.addEventListener('click', function (e) {
+      if (learnAssessClicks(sectionId, e)) return;
       var t = e.target.closest('[data-topic]');
       if (t) { renderLearnTopic(sectionId, Number(t.dataset.unit), t.dataset.topic); return; }
       var u = e.target.closest('[data-openunit]');
@@ -932,27 +1105,45 @@ function bindCrumbs(sectionId, unitNo, topicId) {
     });
   });
 }
-function renderLearnUnit(sectionId, unitNo) {
-  loading('Opening the unit…');
+function renderLearnUnit(sectionId, unitNo, keepScroll) {
+  if (!keepScroll) loading('Opening the unit…');
   loadLearn(sectionId).then(function (d) {
     var u = d.units.filter(function (x) { return x.no === unitNo; })[0];
     if (!u) throw new Error('This unit is not available.');
+    var ust = learnUnitSt(d, u.no);
+    if (ust && ust.locked) {
+      setContent(learnCrumbs(d, u) + '<div class="card"><div class="card-body"><div class="small muted">Unit ' + esc(u.roman) + '</div>' +
+        '<h2 style="font-size:20px;margin:2px 0 8px">' + esc(u.title) + '</h2><div class="alert info"><span class="ic">🔒</span><div>' + esc(learnLockedText(d, u)) + '</div></div></div></div>');
+      bindCrumbs(sectionId, unitNo);
+      return;
+    }
+    var topicDone = function (t) {
+      var all = [].concat(t.lectures || [], t.exercises || []).map(function (it) { return learnItemSt(d, it.id); }).filter(Boolean);
+      if (!all.length) return '';
+      var n = all.filter(function (x) { return x.done; }).length;
+      return '<span class="badge ' + (n === all.length ? 'ok' : 'muted-b') + '">' + (n === all.length ? '✓ ' : '') + n + '/' + all.length + ' done</span>';
+    };
     var html = learnCrumbs(d, u) +
       '<div class="card"><div class="card-body"><div class="small muted">Unit ' + esc(u.roman) + '</div>' +
-      '<h2 style="font-size:20px;margin:2px 0 0">' + esc(u.title) + '</h2></div></div>' +
+      '<h2 style="font-size:20px;margin:2px 0 0">' + esc(u.title) + '</h2>' +
+      (ust && ust.total ? '<div class="learn-overall" style="margin:10px 0 0">' + learnBar(ust.pct) + '<b>' + ust.pct + '%</b><span class="small muted">' + ust.done + ' of ' + ust.total + ' lectures and exercises done</span></div>' : '') +
+      '</div></div>' +
       '<div class="learn-grid">' + u.topics.map(function (t) {
         if (t.kind === 'SUPP') return '<button class="learn-tile learn-supp" data-topic="' + esc(t.id) + '"><div class="t-no">📝 End of Unit ' + esc(u.roman) + '</div>' +
-          '<div class="t-title">' + esc(t.title) + '</div><div class="small muted" style="margin-top:6px">Multiple choice · answers hidden until you click</div></button>';
+          '<div class="t-title">' + esc(t.title) + '</div><div class="small muted" style="margin-top:6px">Multiple choice · answers hidden until you click</div>' + (topicDone(t) ? '<div style="margin-top:6px">' + topicDone(t) + '</div>' : '') + '</button>';
         return '<button class="learn-tile" data-topic="' + esc(t.id) + '"><div class="t-no">' + esc(t.no) +
           (t.kind === 'LAB' ? ' · Laboratory' : '') + (t.hidden ? ' · <span class="badge">Hidden</span>' : '') + '</div><div class="t-title">' + esc(t.title) + '</div>' +
-          '<div class="row" style="gap:6px;margin-top:8px">' + ((t.videos || []).length ? '<span class="badge">▶ Videos</span>' : '') + '<span class="badge">Lectures</span><span class="badge">Exercises</span></div>' +
+          '<div class="row" style="gap:6px;margin-top:8px">' + ((t.videos || []).length ? '<span class="badge">▶ Videos</span>' : '') + '<span class="badge">Lectures</span><span class="badge">Exercises</span>' + topicDone(t) + '</div>' +
           '<div class="small muted" style="margin-top:6px">' + esc(learnCountText(t)) + '</div></button>';
-      }).join('') + '</div>' + (S.preview && d.canEdit ? learnAdminUnitCard(u) : '');
+      }).join('') + '</div>' + learnAssessCard(d, u) + (S.preview && d.canEdit ? learnAdminUnitCard(u) : '');
+    var y = window.scrollY;
     setContent(html);
+    if (keepScroll) { var box = $('#learnAssess'); if (box) box.scrollIntoView({ block: 'start' }); else window.scrollTo(0, y); }
     if (S.preview && d.canEdit) learnAdminUnitBind(sectionId, unitNo, u);
     bindCrumbs(sectionId, unitNo);
     $('#content').addEventListener('click', function (e) {
       if (e.target.closest('[data-adm]')) return;
+      if (learnAssessClicks(sectionId, e)) return;
       var b = e.target.closest('[data-topic]');
       if (b) renderLearnTopic(sectionId, unitNo, b.dataset.topic);
     });
@@ -966,13 +1157,14 @@ function renderLearnTopic(sectionId, unitNo, topicId) {
     var u = d.units.filter(function (x) { return x.no === unitNo; })[0];
     var t = u && u.topics.filter(function (x) { return x.id === topicId; })[0];
     if (!t) throw new Error('This topic is not available.');
+    if (learnUnitLocked(d, u)) { renderLearnUnit(sectionId, unitNo); return; }
     var supp = t.kind === 'SUPP' && [].concat(t.exercises || [], t.lectures || [])[0];
     if (supp) { renderLearnItem(sectionId, unitNo, topicId, supp.id); return; }
     var idx = u.topics.indexOf(t), prev = u.topics[idx - 1], next = u.topics[idx + 1];
     var group = function (icon, title, list, emptyText) {
       return '<div class="card"><div class="card-head"><h3>' + icon + ' ' + esc(title) + '</h3></div><div class="card-body">' +
         (list.length ? list.map(function (it) {
-          return '<button class="learn-item" data-item="' + esc(it.id) + '"><span class="i-ic">' + icon + '</span><span class="i-text"><b>' + esc(it.title || '') + (it.hidden ? ' <span class="badge">Hidden</span>' : '') + '</b>' +
+          return '<button class="learn-item" data-item="' + esc(it.id) + '"><span class="i-ic">' + icon + '</span><span class="i-text"><b>' + esc(it.title || '') + (it.hidden ? ' <span class="badge">Hidden</span>' : '') + ' ' + learnDoneChip(d, it) + '</b>' +
             (it.summary ? '<span class="small muted">' + esc(it.summary) + '</span>' : '') + '</span><span class="chev">›</span></button>';
         }).join('')
           : '<p class="small muted" style="margin:0">' + esc(emptyText) + '</p>') + '</div></div>';
@@ -1035,11 +1227,36 @@ function playLearnVideo(btn) {
  * frame — its scripts run, but it has no access to this page or the sign-in.
  * A small script added at the end reports the height, so the frame never scrolls.
  */
+/*
+ * Exercise pages report a pass to the portal: the frame posts {eeLearnPass}
+ * when its score line says every answer is right and "Show answers" was not
+ * used on that problem ("New problem" resets that). It also rewrites the
+ * page's old "not saved" note.
+ */
+var LEARN_PASS_REPORTER = '<script>(function(){var shown=false,sent=false;' +
+  'document.addEventListener("click",function(e){var b=e.target&&e.target.closest?e.target.closest("button"):null;if(!b)return;' +
+  'if(b.id==="btnShow")shown=true;if(b.id==="btnNew"){shown=false;}},true);' +
+  'function note(){var ps=document.querySelectorAll("p");for(var i=0;i<ps.length;i++){if(/not saved or graded|not saved/i.test(ps[i].textContent)&&ps[i].textContent.length<400){' +
+  'ps[i].textContent="Get every answer right once \u2014 without \u201cShow answers\u201d \u2014 and this exercise counts as done in your progress. Nothing here is graded.";}}}' +
+  'function watch(){var sc=document.getElementById("score");if(!sc)return;new MutationObserver(function(){' +
+  'if(!shown&&!sent&&/All \\d+ correct/.test(sc.textContent)){sent=true;parent.postMessage({eeLearnPass:1},"*");}}).observe(sc,{childList:true,subtree:true,characterData:true});}' +
+  'if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){note();watch();});else{note();watch();}})();<\/script>';
 var LEARN_FRAME_SIZER = '<script>(function(){var l=0;function s(){var h=Math.ceil(document.documentElement.scrollHeight);' +
   'if(h!==l){l=h;parent.postMessage({eeLearnHeight:h},"*");}}addEventListener("load",s);' +
   'if(window.ResizeObserver)new ResizeObserver(s).observe(document.body||document.documentElement);setInterval(s,1000);s();})();<\/script>';
 window.addEventListener('message', function (e) {
   var f = document.getElementById('learnFrame');
+  if (f && e.source === f.contentWindow && e.data && e.data.eeLearnPass && S.learnOpen) {
+    var o = S.learnOpen;
+    learnMark(o.sectionId, o.itemId, 'PASSED').then(function (r) {
+      if (!r || !r.recorded) return;
+      var chip = document.getElementById('learnItemState');
+      if (chip) chip.innerHTML = '<span class="badge ok">✓ Done</span>';
+      var ust = r.progress.units[r.unitNo];
+      toast('✓ Exercise done — it counts in your progress' + (ust ? ' (Unit ' + (ROMAN_JS[r.unitNo] || r.unitNo) + ': ' + ust.pct + '%)' : '') + '.');
+    });
+    return;
+  }
   if (!f || e.source !== f.contentWindow || !e.data || typeof e.data.eeLearnHeight !== 'number') return;
   f.style.height = Math.max(200, Math.min(e.data.eeLearnHeight + 4, 60000)) + 'px';
 });
@@ -1053,7 +1270,10 @@ function renderLearnItem(sectionId, unitNo, topicId, itemId) {
     var u = d.units.filter(function (x) { return x.no === unitNo; })[0];
     var t = u && u.topics.filter(function (x) { return x.id === topicId; })[0];
     if (!t) throw new Error('This topic is not available.');
+    if (learnUnitLocked(d, u)) { renderLearnUnit(sectionId, unitNo); return; }
     var kind = { LECTURE: '🎓 Lecture', ACTIVITY: '🧩 Activity', EXERCISE: '✏️ Exercise' }[it.type] || '';
+    var ist = learnItemSt(d, it.id);
+    S.learnOpen = { sectionId: sectionId, itemId: it.id };
     var all = [].concat(t.lectures || [], t.exercises || []).sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
     var idx = -1;
     all.forEach(function (x, i) { if (x.id === it.id) idx = i; });
@@ -1062,7 +1282,9 @@ function renderLearnItem(sectionId, unitNo, topicId, itemId) {
     setContent(learnCrumbs(d, u, t, it) +
       '<div class="card"><div class="card-body row" style="align-items:center;gap:10px">' +
         '<div style="flex:1;min-width:0"><div class="small muted">' + esc(kind) + ' · ' + esc(t.no) + (t.no ? '. ' : '') + esc(t.title) + '</div>' +
-        '<h2 style="font-size:20px;margin:2px 0 0">' + esc(it.title) + '</h2></div>' +
+        '<h2 style="font-size:20px;margin:2px 0 0">' + esc(it.title) + '</h2>' +
+        (ist ? '<div id="learnItemState" style="margin-top:4px">' + (ist.done ? '<span class="badge ok">✓ Done</span>'
+          : ist.need === 'PASSED' ? '<span class="small muted">Counts as done when you get every answer right once, without “Show answers”.</span>' : '') + '</div>' : '') + '</div>' +
         (S.preview && it.editable ? (it.regions ? '<button class="btn sm" id="learnEdit">✎ Edit page</button>' : '') +
           '<button class="btn sm ghost" id="learnSource">&lt;/&gt; Source</button>' : '') +
         '<button class="btn sm ghost" id="learnFull">⛶ Full screen</button></div></div>' +
@@ -1077,7 +1299,9 @@ function renderLearnItem(sectionId, unitNo, topicId, itemId) {
         (next ? '<button class="btn ghost sm" data-item="' + esc(next.id) + '">' + esc(next.title) + ' →</button>' : '') +
       '</div>');
     var html = String(it.html || '');
-    html = /<\/body>/i.test(html) ? html.replace(/<\/body>(?![\s\S]*<\/body>)/i, function () { return LEARN_FRAME_SIZER + '</body>'; }) : html + LEARN_FRAME_SIZER;
+    var extra = LEARN_FRAME_SIZER + (ist && ist.need === 'PASSED' ? LEARN_PASS_REPORTER : '');
+    html = /<\/body>/i.test(html) ? html.replace(/<\/body>(?![\s\S]*<\/body>)/i, function () { return extra + '</body>'; }) : html + extra;
+    if (ist && ist.need === 'OPENED' && !ist.done) learnMark(sectionId, it.id, 'OPENED');
     $('#learnFrame').srcdoc = html;
     bindCrumbs(sectionId, unitNo, topicId);
     if (S.preview && it.editable) learnAdminItemPage(sectionId, unitNo, topicId, it);
@@ -2632,6 +2856,78 @@ function msgContext(st, col) {
     percent: has && col && col.max ? msgNum(Math.round(v / col.max * 10000) / 100) + '%' : '—',
     grade: st.grade || '—', standing: st.standing || '—'
   };
+}
+
+/* ======================= LEARNING PROGRESS (admin) ======================= */
+/*
+ * Every enrolled student × unit: % of lectures opened + exercises passed, the
+ * unit self-assessment (average, statements rated ≤ 3) and the unit lock,
+ * with "Unlock" for a student who is stuck. Below the table: each statement's
+ * average rating and how many students rated it ≤ 3.
+ */
+function manageLearnProgress(section) {
+  openModal({ title: '📈 Learning progress · ' + (section.subjectCode || '') + ' ' + section.name, wide: true,
+    body: '<div id="lpBody"><div class="loading"><span class="spinner"></span> Reading progress…</div></div>',
+    footer: '<button class="btn" data-close="1">Close</button>',
+    onMount: function (root) {
+      var draw = function (d) {
+        var box = root.querySelector('#lpBody');
+        if (!d.units.length) { box.innerHTML = '<p class="muted">This subject has no learning space yet.</p>'; return; }
+        var withSa = d.units.filter(function (u) { return u.outcomes.length; });
+        var n = d.students.length;
+        var avgPct = n ? Math.round(d.students.reduce(function (a, st) { return a + st.overall.pct; }, 0) / n) : 0;
+        var head = '<tr><th>Student</th><th>Overall</th>' + d.units.map(function (u) { return '<th title="' + esc(u.title) + '">Unit ' + esc(u.roman) + '</th>'; }).join('') + '</tr>';
+        var rows = d.students.map(function (st) {
+          return '<tr><td><b>' + esc(st.lastName) + '</b>, ' + esc(st.firstName) + ' <span class="small muted">' + esc(st.id) + '</span></td>' +
+            '<td class="pc ' + (st.overall.pct === 0 ? 'p0' : st.overall.pct === 100 ? 'p100' : '') + '">' + st.overall.pct + '%</td>' +
+            d.units.map(function (u) {
+              var x = st.units[u.no];
+              if (!x) return '<td></td>';
+              if (x.locked) return '<td><span class="small muted">🔒</span> <button class="btn xs" data-unlock="' + esc(st.id) + '" data-unit="' + u.no + '" title="Let this student open Unit ' + esc(u.roman) + ' now">Unlock</button></td>';
+              var sa = !u.outcomes.length ? '' : x.assessed
+                ? '<div class="sa ' + (x.low.length ? 'low' : '') + '" title="' + esc(u.outcomes.map(function (o) { return o.no + '. ' + o.text + ': ' + ((x.ratings || {})[o.no] || '–'); }).join('\n')) + '">🪞 ' + (x.average != null ? Number(x.average).toFixed(1) : '') + (x.low.length ? ' · ≤' + d.lowRating + ': #' + x.low.join(', #') : '') + '</div>'
+                : (x.pct === 100 ? '<div class="sa low">🪞 not answered</div>' : '');
+              return '<td><span class="pc ' + (x.pct === 0 ? 'p0' : x.pct === 100 ? 'p100' : '') + '">' + x.pct + '%</span>' + (x.unlocked ? ' <span class="small muted" title="Unlocked by you">🔓</span>' : '') + sa + '</td>';
+            }).join('') + '</tr>';
+        }).join('');
+        var stats = withSa.map(function (u) {
+          return '<details class="learn-unit" style="margin-top:8px"><summary><span class="u-no">Unit ' + esc(u.roman) + '</span><span class="u-title">' + esc(u.title) + '</span>' +
+            '<span class="small muted">' + d.students.filter(function (st) { return st.units[u.no] && st.units[u.no].assessed; }).length + ' of ' + n + ' answered</span></summary>' +
+            '<div style="padding:0 14px 12px"><table class="lprog-t"><tr><th>Statement</th><th>CO</th><th>Average</th><th>Rated ≤ ' + d.lowRating + '</th></tr>' +
+            u.outcomes.map(function (o) {
+              var vals = d.students.map(function (st) { var x = st.units[u.no]; return x && x.ratings ? Number(x.ratings[o.no]) : null; }).filter(function (v) { return v; });
+              var avg = vals.length ? vals.reduce(function (a, b) { return a + b; }, 0) / vals.length : null;
+              var low = vals.filter(function (v) { return v <= d.lowRating; }).length;
+              return '<tr><td style="white-space:normal;text-align:left">' + o.no + '. ' + esc(o.text) + '</td><td>' + esc(o.co) + '</td><td class="pc">' + (avg == null ? '–' : avg.toFixed(2)) + '</td>' +
+                '<td class="pc ' + (low ? '' : 'p0') + '">' + low + '</td></tr>';
+            }).join('') + '</table></div></details>';
+        }).join('');
+        box.innerHTML = '<div class="row" style="gap:16px;margin-bottom:10px;align-items:center"><div><b>' + n + '</b> students · class average <b>' + avgPct + '%</b> done</div>' +
+          '<div class="spacer"></div><span class="small muted">' + (d.lockOn ? '🔒 Units open in order (Settings LEARN_UNIT_LOCK)' : 'Unit lock is off') + '</span>' +
+          '<button class="btn sm" id="lpRefresh">↻ Refresh</button></div>' +
+          '<p class="small muted" style="margin-top:0">% = lectures opened + exercises passed (every answer right once, without “Show answers”) + supplementary problems opened. ' +
+          '🪞 = unit self-assessment average (1–5); “≤' + d.lowRating + ': #2” = statements the student rated ' + d.lowRating + ' or below. Hover a 🪞 for every rating. ' +
+          'Done means the student’s browser reported it; it is a progress figure, not a grade.</p>' +
+          '<div class="lprog-wrap"><table class="lprog-t">' + head + rows + '</table></div>' +
+          (withSa.length ? '<h4 style="margin:16px 0 4px">Self-assessment by statement</h4>' + stats : '');
+        box.querySelector('#lpRefresh').addEventListener('click', load);
+      };
+      var load = function () {
+        call('admin.learn.progress', { sectionId: section.id }).then(draw).catch(function (err) {
+          root.querySelector('#lpBody').innerHTML = '<div class="alert error"><span class="ic">!</span><div>' + esc(err.message) + '</div></div>';
+        });
+      };
+      root.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-unlock]');
+        if (!b) return;
+        b.disabled = true;
+        call('admin.learn.unlock', { sectionId: section.id, studentId: b.dataset.unlock, unitNo: Number(b.dataset.unit) })
+          .then(function (d) { draw(d); toast('Unlocked.'); })
+          .catch(function (err) { b.disabled = false; toast(err.message, 'error'); });
+      });
+      load();
+    }
+  });
 }
 
 function manageMessages(section) {
@@ -4871,6 +5167,7 @@ function drawGradebook() {
     '<button class="btn sm" id="gbAsg">📝 Problem sets</button>' +
     '<button class="btn sm" id="gbExams">🧪 Exams</button>' +
     '<button class="btn sm" id="gbMsg">✉ Message students</button>' +
+    '<button class="btn sm" id="gbLearn" title="Learning-space completion and unit self-assessments">📈 Learning progress</button>' +
     '<button class="btn sm" id="gbPreview" title="See this class as a student sees it (view only)">👁 View as student</button>' +
     '<button class="btn sm gold" id="gbExport">⬇ Class record (PDF)</button>' +
     '<button class="btn sm" id="gbMore">⋯</button>' +
@@ -5021,6 +5318,8 @@ function bindGradebook() {
   if (exBtn) exBtn.addEventListener('click', function () { manageExams(d.section); });
   var msgBtn = $('#gbMsg');
   if (msgBtn) msgBtn.addEventListener('click', function () { manageMessages(d.section); });
+  var lpBtn = $('#gbLearn');
+  if (lpBtn) lpBtn.addEventListener('click', function () { manageLearnProgress(d.section); });
   var pvBtn = $('#gbPreview');
   if (pvBtn) pvBtn.addEventListener('click', function () { enterPreview(d.section.id); });
 
