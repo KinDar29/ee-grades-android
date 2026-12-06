@@ -978,3 +978,20 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   answers right → "All 5 correct", distinct choices, no NaN) and the pass
   reporter (fires once; not after Show answers) on concept checks and on two
   existing exercises.
+- **2026-12-07 01:05** — Data only: **EE124 Course Outcome Assessment
+  Workbooks** (department-template layout), made from the EE121 BSEE 2A
+  section workbook by a temporary editor function (removed; the portal code
+  is back to the committed version): all-sections
+  `14pYlkk-7eeYU16_gARFPAtManekNGz26mt7kxkmxZXc` (linked on both EE124
+  classes, Sections column O), BSEE 2-A `1n0EK5Jtm08gwjRlGIQs678o6WOYEBZ5gGd9gXGSOgqA`,
+  BSEE 2-B `1WfarOWz0c_VUN4j0QyGF8ngDC1taMUT2Ml5jAPVNT3s`. Setup: CO1–CO4 of
+  the new syllabus; items ME (CO1 37.5 / CO2 25 / CO3 37.5 by unit hours),
+  FE (CO3 25 / CO4 75), UE1–UE7 (one per unit: CO1 CO1 CO2 CO3 CO4 CO4 CO3),
+  PS (18.75 / 12.5 / 31.25 / 37.5); portal column names "Midterm Exam",
+  "Final Exam", "Unit Exam No. 1"–"No. 7", "Problem Set" (Setup column I).
+  Restructured for 4 COs: Class Record (ME1–3, FE1–2, UE1–7, PS1–4), Plan
+  (CO4 block + unit table Units 1–7, 64 h), Direct (CO4 block R:V), Indirect
+  (CO4 columns), Comparison, all four charts. IMPORTRANGE access allowed for
+  both class sheets (21 students). Survey Import cleared and the copied tab
+  of EE121 survey responses deleted; Survey Items = the 28 unit statements;
+  no Google Form (indirect comes from the portal's unit self-assessments).
