@@ -995,3 +995,5 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   both class sheets (21 students). Survey Import cleared and the copied tab
   of EE121 survey responses deleted; Survey Items = the 28 unit statements;
   no Google Form (indirect comes from the portal's unit self-assessments).
+- **2026-12-07 01:02** — Data only: the EE124 syllabus material (Materials
+  rows 29–30) set to Shown for BSEE 2-A and 2-B (owner's request).
