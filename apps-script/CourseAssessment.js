@@ -285,9 +285,17 @@ function courseWorkbook_(workbookId, fresh) {
   }
   if (!isCourseTemplate_(ss)) throw new Error('This workbook does not use the department template (no CO rows on "Direct Assessment").');
   var out = readCourseWorkbook_(ss);
+  var subj = subjectForWorkbook_(workbookId);
+  if (subj) applyUnitIndirect_(out, subj);
   var text = JSON.stringify(out);
   if (text.length < 95000) { try { cache.put(key, text, COURSE_WB.CACHE_SECONDS); } catch (err) { /* too big */ } }
   return out;
+}
+
+/** Subject of the classes that link this workbook ('' when none). */
+function subjectForWorkbook_(workbookId) {
+  var hit = listSections_('').filter(function (s) { return s.workbookId === str_(workbookId); })[0];
+  return hit ? hit.subjectId : '';
 }
 
 /** % of the listed values that reach the target (null when there are none). */

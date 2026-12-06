@@ -119,7 +119,11 @@ function readIndirectWorkbook_(workbookId) {
   // Workbooks in the department-template layout (CourseAssessment.js) carry
   // per-student rows only; the numbers are worked out at the workbook's target.
   var course = isCourseTemplate_(ss) ? readCourseWorkbook_(ss) : null;
-  if (course) indirectFromCourse_(course, out);
+  if (course) {
+    var subj = subjectForWorkbook_(ss.getId());
+    if (subj) applyUnitIndirect_(course, subj);
+    indirectFromCourse_(course, out);
+  }
   if (!course) {
   var res = ss.getSheetByName(INDIRECT.TABS.RESULTS);
   if (!res) throw new Error('The workbook has no "' + INDIRECT.TABS.RESULTS + '" tab.');

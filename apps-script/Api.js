@@ -132,6 +132,10 @@ function route_(action, p, token) {
       return studentLearn_(requireSession_(token, 'student'), p.sectionId);
     case 'student.learn.item':
       return studentLearnItem_(requireSession_(token, 'student'), p.sectionId, p.itemId);
+    case 'student.learn.mark':
+      return studentLearnMark_(requireSession_(token, 'student'), p);
+    case 'student.learn.assess':
+      return studentLearnAssess_(requireSession_(token, 'student'), p);
 
     case 'student.file':        // Android app 1.2.0: `kind` is the Material ID
     case 'student.material':
@@ -238,7 +242,11 @@ function route_(action, p, token) {
       return previewClass_(requireSession_(token, 'admin'), p.sectionId);
     case 'admin.preview.learn':
       requireSession_(token, 'admin');
-      return learnFor_(p.sectionId, true);
+      return learnWithProgress_(learnFor_(p.sectionId, true), null);
+    case 'admin.learn.progress':
+      return adminLearnProgress_(requireSession_(token, 'admin'), p.sectionId);
+    case 'admin.learn.unlock':
+      return adminLearnUnlock_(requireSession_(token, 'admin'), p);
     case 'admin.preview.learn.item':
       requireSession_(token, 'admin');
       return learnItem_(p.sectionId, p.itemId, true);

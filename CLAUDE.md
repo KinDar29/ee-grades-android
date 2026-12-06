@@ -322,6 +322,37 @@ change log at the bottom for every change you ship.
   include hidden rows (`learnFor_(…, true)`, badge "Hidden"); students never
   get them. Pages without markers (Unit I lectures, exercises, supplementary)
   are edited with Source.
+- **Learning progress, unit self-assessment, unit lock** (Learn.js bottom,
+  App.html `learnAssessCard` / `learnMark` / `manageLearnProgress`): a unit's
+  % = lectures opened + topic exercises passed + SUPP items opened (videos,
+  hidden and LAB rows don't count). An exercise counts as passed when its
+  frame posts `{eeLearnPass}`: `LEARN_PASS_REPORTER` (App.html) is added to
+  every exercise page's srcdoc and watches `#score` for "All N correct" with
+  no "Show answers" since the last "New" (the page files are unchanged;
+  every exercise and concept check uses `#score/#btnCheck/#btnShow/#btnNew`).
+  Master tabs: **UnitOutcomes** (Subject ID, Unit No, No, Statement "I can …",
+  CO, Practice = item IDs, Visible — data, edit freely), **LearnProgress**
+  (one row per student + item, OPENED/PASSED, appended without the lock),
+  **UnitSelfAssess** (Ratings JSON 1–5 as given; the LAST row per student +
+  unit counts), **LearnUnlocks**. The self-assessment opens at 100%; ratings
+  ≤ 3 (`LEARN.LOW`) show "redo" advice with the statement's practice
+  exercises — never a block. Lock (Settings `LEARN_UNIT_LOCK`, blank = on):
+  a unit opens once the unit before it is self-assessed (units with no
+  statements don't block); refused server-side in `student.learn.item` /
+  `.mark` / `.assess`; admin "📈 Learning progress" (class page) shows every
+  student × unit and has Unlock per student + unit. `student.learn.mark` does
+  not clear the instant-page copies (the page updates its own). **Indirect
+  assessment**: when a subject has unit self-assessments, `applyUnitIndirect_`
+  replaces the workbook's Indirect tab data (Course Assessment Data Sheet and
+  Indirect tab) — per-CO rating = mean of the student's latest statement
+  ratings for that CO, %CO = rating/5×100, matched by student number to the
+  workbook (owner's choice: replaces the Google Form survey). App 1.3.x does
+  not report progress (no JS bridge) — app-only students can't complete a
+  unit until the app is updated.
+- **Concept checks** (EE124, LessonItems `…-E2/E3` added 2026-12-07): built
+  from `tools/concept-checks/` (engine + generators, no question text is
+  secret: random numbers, regenerated each set). Rebuild with
+  `node tools/concept-checks/build.js` and replace the Drive file.
 - **Instant pages** (App.html, top: `fastLoad`, `cacheGet/Put/Clear`,
   `prefetch`, `READ_ACTIONS`): student home, class, learning-space outline,
   admin dashboard and gradebook draw at once from a copy saved in this tab
@@ -922,3 +953,28 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   (frame → regions → server swap → reopen) keeps every widget and equation;
   `learnAdminSave_` in Node with stubs (markers, `<script>` refused,
   unchanged = no write, backup kept).
+- **2026-12-07 00:22** — Data only: new **EE124 syllabus** on the June 2026
+  VPAA template (Rev 2): 5 COs rewritten with Bloom's verbs (CO1 Units I–II,
+  CO2 III, CO3 IV + VII, CO4 V + VI, CO5 lab; the old CO1/CO2 merged, the
+  two-port overlap of old CO3/CO5 removed), DLOs in base-form verbs, Chair
+  Rigor G. Gabur. Drive (EE124 folder): `1tAtsWkFYRdSMgXUWlJxKDptsBE-JxHv7`
+  (.docx), `1bcSylv5O9X_r1YH5EFq9S4gncIC2DJ77` (.pdf). Added as a **hidden**
+  Syllabus material to BSEE 2-A and 2-B (Materials rows 29–30) until the
+  owner shows it. Built by keeping the template's header/footer/styles and
+  writing a new body (the header's typed "of 9" is now a NUMPAGES field).
+- **2026-12-07 01:10** — Portal deployment version 46: **learning progress**
+  (% per unit for students and admin), **unit self-assessment** (opens at
+  100%, 1–5 per "I can …" statement, ≤ 3 → redo advice with the linked
+  exercises), **unit lock** (next unit opens after the self-assessment;
+  admin Unlock), unit self-assessments feed the indirect part of the Course
+  Assessment Data Sheet. Data: master tab UnitOutcomes (28 statements for
+  EE124 Units I–VII, from the new syllabus DLOs, CO1–CO4); 10 new concept
+  checks (LessonItems 86–95: U1A-E3, U2A-E2, U3B-E2, U3C-E2, U3C-E3, U4C-E2,
+  U5A-E2, U6A-E2, U6B-E2, U7A-E2) so every statement has practice. Tested:
+  Learn.js in Node with stubs (counting, lock chain, unlock, setting off,
+  latest answer counts, indirect per CO, workbook replacement); the UI in
+  Chromium with mocks (card, unit, exercise pass → mark, dialog → assess,
+  advice, admin table, Unlock); every concept check 40 random sets (all
+  answers right → "All 5 correct", distinct choices, no NaN) and the pass
+  reporter (fires once; not after Show answers) on concept checks and on two
+  existing exercises.
