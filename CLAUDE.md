@@ -1007,3 +1007,10 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   (Agbayani, Andrada, Padayao, Prenicolas, Regacho, Ruiz, Sanchez J., Tadena,
   Tubera, Ulep) → 17. Not enrolled: failed / INC / dropped, and Fernandez
   (Jeremi Kale) — removal passed but lab INC.
+- **2026-12-07 09:50** — Data only: EE124 rosters matched to the university's
+  official class lists (MMSU Roster, as of 2026-12-07). BSEE 2-A → 20:
+  removed Darisan, Benzon, Sugui, Agcaoili, Pascua, Putulan, Turingan,
+  Gatdula; Tubera moved in from 2-B. BSEE 2-B → 15: removed Tadena (and
+  Tubera, moved). Grades tabs and master Enrollments rewritten. On the
+  official 2-A list but with no portal account: **Villacentino, Angelie
+  Acoba (24-050265)** — not enrolled until an account exists.
