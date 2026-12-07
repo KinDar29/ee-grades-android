@@ -997,3 +997,13 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   no Google Form (indirect comes from the portal's unit self-assessments).
 - **2026-12-07 01:02** — Data only: the EE124 syllabus material (Materials
   rows 29–30) set to Shown for BSEE 2-A and 2-B (owner's request).
+- **2026-12-07 02:30** — Data only: EE124 enrolment of everyone who passed
+  EE121 (workbook Final Grade PASSED, or a CONDITIONAL who scored ≥ 25/50 on
+  Removal Exam or Removal Exam 2). Written straight to the class sheets'
+  Grades tabs (IDs as text) + master Enrollments rows (same result as
+  `enrollStudents_`). BSEE 2-A +13 (Amigo, Bartolome, Magno, Manzano, Sugui,
+  Tañeca; removal passers Agcaoili, Ladia, Pascua, Putulan; and from 2B, owner's
+  request, Turingan, Dalo, Gatdula) → 27. BSEE 2-B +10 removal passers
+  (Agbayani, Andrada, Padayao, Prenicolas, Regacho, Ruiz, Sanchez J., Tadena,
+  Tubera, Ulep) → 17. Not enrolled: failed / INC / dropped, and Fernandez
+  (Jeremi Kale) — removal passed but lab INC.
