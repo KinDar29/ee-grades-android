@@ -190,6 +190,14 @@ change log at the bottom for every change you ship.
   graded files" (dry-run count → confirm → trash files of students who have a
   score; row keeps `File Deleted At`, score stays). Tabs `Assignments`,
   `Submissions`.
+  **Late penalty** (Assignments `Late Penalty` = points per minute, blank =
+  none; only with Allow Late): every started minute after the due time
+  counts (`minutesLate_`, `lateDeduction_`). The admin types the score BEFORE
+  the deduction (grader / Submissions table); `gradeSubmissions_` saves
+  max(0, typed − deduction) to the gradebook and keeps the typed one in the
+  latest Submissions row's `Raw Score`, so reopening shows the typed score
+  and re-saving never deducts twice. Scores typed straight into the
+  gradebook are NOT deducted. Students see the rule and their minutes late.
 - `Exams.js` — **Exams**: question bank = one Google Sheet per subject (root →
   "Question Banks", tab "Questions": ID, Unit, CO, Level, Question, A–D,
   Answer, Image; blank IDs filled on check; tab `QuestionBanks` maps subject →
@@ -290,7 +298,9 @@ change log at the bottom for every change you ship.
   first item directly (no topic page; crumbs and "Back to Unit" skip it).
   Lecture files may load libraries from cdnjs (KaTeX 0.16.9). To change a
   lecture, replace the Drive file's content (cache clears in 10 min).
-  `student.learn` (enrolled only), `learnOutline_`. EE124's outline seeded
+  `student.learn` (enrolled only), `learnOutline_`. Each unit in the class
+  page outline ends with a "🪞 Unit … self-assessment" row
+  (`data-assessunit`) that opens the unit page at its self-assessment card. EE124's outline seeded
   from its syllabus (OVPAA-syllabus-template-2024-REV-1-EE124.pdf, Drive):
   Units I–VII, lecture topics A–E + the 10 lab experiments under their units.
   **Preview** ("👁 View as student" in the admin tab bar and on each class
@@ -1014,3 +1024,29 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   Tubera, moved). Grades tabs and master Enrollments rewritten. On the
   official 2-A list but with no portal account: **Villacentino, Angelie
   Acoba (24-050265)** — not enrolled until an account exists.
+- **2026-12-08 11:29** — Portal deployment versions 47 + 48: problem-set
+  **late penalty** (points per minute late, typed score kept, gradebook gets
+  the score after the deduction) and a self-assessment row under every unit
+  in the learning-space outline. Tested: late-penalty logic in Node with
+  stubs (on time, 1 s / 60 s / 61 s late, 0 floor, no double deduction);
+  student card, grader and outline in Chromium with mock data; after
+  deploying, a temporary read-only editor function (removed) read Problem
+  Set 1 for a real 2-A student and the 2-B submissions list.
+  Data: **EE124 Problem Set 1** (Unit I) in BSEE 2-A and 2-B, due
+  2026-12-14 12:00, late accepted at −0.5 point per minute, new column
+  "Problem Set 1" (max 100, weight 0), 50 per-student sets — created by a
+  temporary editor function calling `createAssignment_` (removed). Sets:
+  root → "Problem Sets (per student)" → "EE124 Unit I - 50 sets (give this
+  folder to the problem set)" (`1aAVwn1eD1_xMNVpwjO-gj4QHdATEX2ge`, zip
+  unpacked) + "EE124 Unit I - Problem Set ANSWER KEY (instructor only).pdf"
+  (`1qwR059RmKbELqrO6ECn5jmTYvaN3y-qO`). 10 problems × 10 points, each
+  tagged with the Unit I outcome it serves (1: KCL/KVL equations in matrix
+  form; 2: node/mesh solutions, current-source nodal, time-domain RLC; 3:
+  Thévenin/Norton at node 2; 4: superposition on a T-network, load current
+  from the Thévenin equivalent). Every answer re-checked by an independent
+  MNA solver (21 checks × 50 sets, all match; no duplicate sets). Generator
+  is not in this repo (problem text stays private).
+  Not done yet: the GitHub Pages short link
+  (kindar29.github.io/ee-grades-android) returns 404 — Pages appears to be
+  switched off; the owner must re-enable it (Settings → Pages → main /docs).
+
