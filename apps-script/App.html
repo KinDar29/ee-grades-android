@@ -35,7 +35,7 @@ function call(action, payload) {
  * to be replaced. Every write clears all saved copies (see call()), and the
  * store is wiped whenever the token changes (sign in / out).
  */
-var READ_ACTIONS = /^(session|portal|student\.(home|class|learn|learn\.item|updates|messages|material|file|submission)|admin\.(home|section\.data|preview\.[a-z.]+))$/;
+var READ_ACTIONS = /^(session|portal|student\.(home|class|learn|learn\.item|updates|messages|material|file|submission|attendance)|admin\.(home|section\.data|attendance|attendance\.live|preview\.[a-z.]+))$/;
 var CACHE = { mem: {} };
 function cacheKey(a, p) { return 'ee.c.' + String(S.token || '').slice(-16) + '|' + a + '|' + JSON.stringify(p || {}); }
 function cacheGet(a, p) {
@@ -845,6 +845,256 @@ function exitPreview() {
   S.student = null;
   showApp();
   route();
+}
+
+/* =============================== ATTENDANCE ================================ */
+/*
+ * Tracking only — no bearing on grades. The instructor starts check-in for a
+ * meeting and shows a 4-digit code that changes every 2 minutes (worked out
+ * here from the meeting's secret with HMAC-SHA256, the same way Attendance.js
+ * checks it). Students type it on their class page.
+ */
+function attClock(t) {
+  var m = String(t || '').match(/(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (!m) return t || '';
+  var h = Number(m[1]);
+  return ((h % 12) || 12) + ':' + m[2] + ' ' + (h < 12 ? 'AM' : 'PM');
+}
+function attAddMin(t, n) {
+  var m = String(t).split(':'), x = Number(m[0]) * 60 + Number(m[1]) + n;
+  return ('0' + Math.floor(x / 60) % 24).slice(-2) + ':' + ('0' + x % 60).slice(-2);
+}
+function attDayText(date, day) {
+  var m = String(date || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  var mons = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return m ? (day ? day + ', ' : '') + mons[Number(m[2]) - 1] + ' ' + Number(m[3]) : (date || '');
+}
+function attBadge(status, minutes) {
+  if (status === 'PRESENT') return '<span class="badge green">✓ Present</span>';
+  if (status === 'LATE') return '<span class="badge gold">Late' + (minutes ? ' · ' + minutes + ' min' : '') + '</span>';
+  if (status === 'ABSENT') return '<span class="badge" style="color:var(--danger);background:var(--danger-bg)">✗ Absent</span>';
+  return '<span class="badge">Open now</span>';
+}
+
+/* ---- student ---- */
+function attendanceCardHtml() {
+  return '<div class="card" id="attCard"><div class="card-head"><h3>🕘 Attendance</h3><div class="spacer"></div>' +
+    '<button class="btn ghost sm" id="attRefresh" title="Check again">↻</button></div>' +
+    '<div class="card-body" id="attBody"><div class="loading"><span class="spinner"></span> Checking…</div></div></div>';
+}
+function fillAttendanceCard(sectionId) {
+  var box = $('#attBody');
+  if (!box) return;
+  if (S.preview) {
+    box.innerHTML = '<p class="small muted" style="margin:0">Students check in here during class by typing the 4-digit code you show on your screen ' +
+      '(it changes every 2 minutes). They also see how many times they were present, late and absent. Attendance does not count toward grades.</p>';
+    return;
+  }
+  call('student.attendance', { sectionId: sectionId }).then(function (d) {
+    var box = $('#attBody');
+    if (!box) return;
+    var o = d.open, t = d.totals;
+    var html = '';
+    if (o && o.status === 'PENDING') {
+      html += '<div class="att-open"><div><b>Class is on now</b> · ' + esc(attDayText(o.date, o.day)) + ', ' + esc(attClock(o.start)) + '–' + esc(attClock(o.end)) +
+        '<div class="small muted">Type the 4-digit code on your instructor’s screen. After ' + d.lateMinutes + ' minutes from the start you are marked late.</div></div>' +
+        '<div class="row" style="gap:8px;margin-top:10px"><input id="attCode" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="0000" class="att-code-in">' +
+        '<button class="btn primary" id="attGo">Check in</button></div><div id="attMsg" class="small" style="margin-top:6px"></div></div>';
+    } else if (o) {
+      html += '<div class="att-open done">' + attBadge(o.status, o.minutes) + ' <span class="small">Checked in ' + esc(attClock(o.at)) + ' · ' +
+        esc(attDayText(o.date, o.day)) + ', ' + esc(attClock(o.start)) + ' class</span></div>';
+    } else {
+      html += '<p class="small muted" style="margin:0 0 6px">Check-in opens when your instructor starts it in class. Open this page then and type the code shown.</p>';
+    }
+    var past = d.history.filter(function (h) { return h.status !== 'PENDING'; });
+    html += '<div class="row wrap" style="gap:8px;margin-top:10px"><span class="badge green">Present ' + t.present + '</span>' +
+      '<span class="badge gold">Late ' + t.late + '</span><span class="badge">Absent ' + t.absent + '</span>' +
+      '<span class="small muted">of ' + past.length + ' meeting' + (past.length === 1 ? '' : 's') + '</span></div>';
+    if (past.length) html += '<details style="margin-top:8px"><summary class="small">Every meeting</summary><table class="att-hist">' +
+      past.map(function (h) {
+        return '<tr><td>' + esc(attDayText(h.date, h.day)) + '</td><td class="small muted">' + esc(attClock(h.start)) + '–' + esc(attClock(h.end)) + '</td>' +
+          '<td>' + attBadge(h.status, h.minutes) + '</td><td class="small muted">' + (h.at ? 'in at ' + esc(attClock(h.at)) : '') + '</td></tr>';
+      }).join('') + '</table></details>';
+    html += '<p class="tiny faint" style="margin:8px 0 0">Attendance is recorded for your instructor; it does not count toward your grade.</p>';
+    box.innerHTML = html;
+    var go = $('#attGo'), inp = $('#attCode');
+    if (go) {
+      var send = function () {
+        var code = inp.value.replace(/\D/g, '');
+        if (code.length !== 4) { $('#attMsg').innerHTML = '<span style="color:var(--danger)">Type the 4 digits.</span>'; return; }
+        busy(go, true, 'Checking…');
+        call('student.attendance.checkin', { sectionId: sectionId, sessionId: o.sessionId, code: code }).then(function (r) {
+          toast(r.checkIn.late ? 'Checked in — late (' + r.checkIn.minutes + ' min after the start)' : 'Checked in — on time', r.checkIn.late ? '' : 'ok');
+          fillAttendanceCard(sectionId);
+        }).catch(function (err) {
+          busy(go, false);
+          $('#attMsg').innerHTML = '<span style="color:var(--danger)">' + esc(err.message) + '</span>';
+          inp.select();
+        });
+      };
+      go.addEventListener('click', send);
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') send(); });
+    }
+  }).catch(function (err) {
+    var box = $('#attBody');
+    if (box) box.innerHTML = '<div class="alert error"><span class="ic">!</span><div>' + esc(err.message) + '</div></div>';
+  });
+  var r = $('#attRefresh');
+  if (r && !r.dataset.bound) { r.dataset.bound = '1'; r.addEventListener('click', function () { fillAttendanceCard(sectionId); }); }
+}
+
+/* ---- admin ---- */
+function attHmacCode(secret, w) {
+  var enc = new TextEncoder();
+  return crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+    .then(function (key) { return crypto.subtle.sign('HMAC', key, enc.encode(String(w))); })
+    .then(function (buf) {
+      var b = new Uint8Array(buf);
+      var n = ((b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]) >>> 0;
+      return ('000' + (n % 10000)).slice(-4);
+    });
+}
+
+function manageAttendance(section) {
+  openModal({ title: '🕘 Attendance · ' + (section.subjectCode || '') + ' ' + section.name, wide: true,
+    body: '<div id="attAdm"><div class="loading"><span class="spinner"></span> Reading attendance…</div></div>',
+    footer: '<button class="btn" data-close="1">Close</button>',
+    onMount: function (root) {
+      var data = null;
+      var load = function () {
+        call('admin.attendance', { sectionId: section.id }).then(function (d) { data = d; draw(); })
+          .catch(function (err) { root.querySelector('#attAdm').innerHTML = '<div class="alert error"><span class="ic">!</span><div>' + esc(err.message) + '</div></div>'; });
+      };
+      var draw = function () {
+        var d = data, box = root.querySelector('#attAdm');
+        var slots = d.todaySlots.map(function (s) {
+          var label = attClock(s.start) + '–' + attClock(s.end);
+          if (s.open) return '<button class="btn primary" data-att-open="' + esc(s.start) + '" data-end="' + esc(s.end) + '">▶ Show the code · ' + esc(label) + '</button>';
+          if (s.closed && s.sessionId && !s.ended) return '<span class="badge">' + esc(label) + ' · closed</span> <button class="btn sm" data-att-open="' + esc(s.start) + '" data-end="' + esc(s.end) + '">Reopen</button>';
+          if (s.closed && s.sessionId) return '<span class="badge">' + esc(label) + ' · done</span>';
+          if (s.closed) return '<span class="badge">' + esc(label) + ' · ended (not taken)</span>';
+          return '<button class="btn primary" data-att-open="' + esc(s.start) + '" data-end="' + esc(s.end) + '">▶ Start check-in · ' + esc(label) + '</button>';
+        }).join(' ');
+        var sched = d.schedule.length ? d.schedule.map(function (s) { return s.day + ' ' + attClock(s.start) + '–' + attClock(s.end); }).join(' · ') : 'No schedule set';
+        var ses = d.sessions;
+        var head = '<tr><th>Student</th><th title="Present (on time)">✓</th><th title="Late">Late</th><th title="Absent">✗</th>' +
+          ses.map(function (s) { return '<th title="' + esc(s.day + ' ' + s.date + ' ' + s.start + '–' + s.end) + '">' + esc(attDayText(s.date)) + '<br><span class="small muted">' + esc(attClock(s.start)) + '</span></th>'; }).join('') + '</tr>';
+        var rows = d.students.map(function (st) {
+          return '<tr><td><b>' + esc(st.lastName) + '</b>, ' + esc(st.firstName) + ' <span class="small muted">' + esc(st.id) + '</span></td>' +
+            '<td class="pc">' + st.totals.present + '</td><td class="pc">' + st.totals.late + '</td><td class="pc">' + st.totals.absent + '</td>' +
+            ses.map(function (s) {
+              var m = st.marks[s.id] || {};
+              var tip = m.at ? 'In at ' + attClock(m.at) + (m.minutes ? ' (' + m.minutes + ' min after the start)' : '') : '';
+              var cell = m.status === 'PRESENT' ? '<span class="att-p">✓</span>' : m.status === 'LATE' ? '<span class="att-l">L ' + m.minutes + '′</span>'
+                : m.status === 'ABSENT' ? '<span class="att-a">✗</span>' : '<span class="small muted">·</span>';
+              return '<td class="pc" title="' + esc(tip) + '">' + cell + '</td>';
+            }).join('') + '</tr>';
+        }).join('');
+        box.innerHTML =
+          '<div class="att-today"><div><b>Today</b> · ' + esc(attDayText(d.today, d.todayDay)) + '</div>' +
+            '<div class="row wrap" style="gap:8px;margin-top:8px">' + (slots || '<span class="small muted">No class on the schedule today.</span>') +
+            ' <button class="btn" id="attOther">Other time…</button></div>' +
+            '<div class="small muted" style="margin-top:8px">Schedule: ' + esc(sched) + ' · late = more than ' + d.lateMinutes + ' minutes after the start · each code lasts 2 minutes · not part of the grade</div></div>' +
+          '<div class="row" style="gap:10px;margin:14px 0 6px;align-items:center"><b>' + ses.length + '</b> meeting' + (ses.length === 1 ? '' : 's') + ' · ' + d.students.length + ' students' +
+            '<div class="spacer"></div><button class="btn sm" id="attCsv"' + (ses.length ? '' : ' disabled') + '>⬇ CSV</button><button class="btn sm" id="attReload">↻ Refresh</button></div>' +
+          (ses.length ? '<div class="table-wrap"><table class="lprog-t att-t">' + head + rows + '</table></div>'
+            : '<p class="muted small">No meeting yet. Start check-in when the class begins.</p>');
+        box.querySelectorAll('[data-att-open]').forEach(function (b) {
+          b.addEventListener('click', function () { openSession({ date: d.today, start: b.dataset.attOpen, end: b.dataset.end }, b); });
+        });
+        box.querySelector('#attReload').addEventListener('click', load);
+        box.querySelector('#attOther').addEventListener('click', otherTime);
+        box.querySelector('#attCsv').addEventListener('click', function () { downloadCsv(d); });
+      };
+      var openSession = function (p, btn) {
+        busy(btn, true, 'Starting…');
+        call('admin.attendance.open', { sectionId: section.id, date: p.date, start: p.start, end: p.end }).then(function (r) {
+          busy(btn, false);
+          showAttendanceCode(section, r, load);
+        }).catch(function (err) { busy(btn, false); toast(err.message, 'error'); });
+      };
+      var otherTime = function () {
+        var pad = function (n) { return ('0' + n).slice(-2); };
+        var now = new Date();
+        var m = openModal({ title: 'Start check-in for another time',
+          body: '<div class="row wrap" style="gap:10px"><div class="field"><label>Date</label><input type="date" id="aoD" value="' + data.today + '"></div>' +
+            '<div class="field"><label>Start</label><input type="time" id="aoS" value="' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + '"></div>' +
+            '<div class="field"><label>End</label><input type="time" id="aoE" value="' + pad((now.getHours() + 1) % 24) + ':' + pad(now.getMinutes()) + '"></div></div>' +
+            '<span class="hint">For a make-up class or a meeting not on the schedule. Late = more than ' + data.lateMinutes + ' minutes after the start.</span>',
+          footer: '<button class="btn" data-close="1">Cancel</button><button class="btn primary" id="aoGo">Start check-in</button>',
+          onMount: function (r2, close2) {
+            r2.querySelector('#aoGo').addEventListener('click', function () {
+              var b = this;
+              openSession({ date: r2.querySelector('#aoD').value, start: r2.querySelector('#aoS').value, end: r2.querySelector('#aoE').value }, b);
+              close2();
+            });
+          } });
+        void m;
+      };
+      var downloadCsv = function (d) {
+        var q = function (v) { v = String(v === null || v === undefined ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+        var lines = [['Student ID', 'Last Name', 'First Name', 'Present', 'Late', 'Absent'].concat(d.sessions.map(function (s) { return s.date + ' ' + s.start; })).map(q).join(',')];
+        d.students.forEach(function (st) {
+          lines.push([st.id, st.lastName, st.firstName, st.totals.present, st.totals.late, st.totals.absent].concat(d.sessions.map(function (s) {
+            var m = st.marks[s.id] || {};
+            return m.status === 'PRESENT' ? 'Present ' + attClock(m.at) : m.status === 'LATE' ? 'Late ' + attClock(m.at) + ' (' + m.minutes + ' min)' : m.status === 'ABSENT' ? 'Absent' : '';
+          })).map(q).join(','));
+        });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv' }));
+        a.download = ('Attendance ' + (section.subjectCode || '') + ' ' + section.name + ' ' + d.today).replace(/[^\w .-]/g, '') + '.csv';
+        document.body.appendChild(a); a.click(); a.remove();
+      };
+      load();
+    } });
+}
+
+/** The code screen: big code, countdown, who has checked in. */
+function showAttendanceCode(section, r, onDone) {
+  var s = r.session, secret = r.secret, W = (r.windowSeconds || 120) * 1000;
+  var offset = r.serverNow - Date.now();
+  openModal({ title: 'Check-in · ' + (section.subjectCode || '') + ' ' + section.name + ' · ' + attClock(s.start) + '–' + attClock(s.end), wide: true,
+    body: '<div class="att-screen"><div class="small muted">Students: open this class in the portal and type</div>' +
+      '<div class="att-big" id="attBig">····</div><div class="att-bar"><span id="attBarFill"></span></div>' +
+      '<div class="small muted" id="attLeft"></div>' +
+      '<div class="att-count" id="attCount">0 checked in</div><div class="att-list" id="attList"></div></div>',
+    footer: '<span class="small muted">Late after ' + attClock(attAddMin(s.start, r.lateMinutes || 15)) + ' · closes by itself at ' + attClock(s.end) + '</span>' +
+      '<div class="spacer"></div><button class="btn danger" id="attClose">Close check-in</button><button class="btn" data-close="1">Hide</button>',
+    onMount: function (root, close) {
+      var lastW = null, timer, poll;
+      var tick = function () {
+        if (!document.body.contains(root)) { clearInterval(timer); clearInterval(poll); if (onDone) onDone(); return; }
+        var now = Date.now() + offset, w = Math.floor(now / W), left = W - (now - w * W);
+        root.querySelector('#attBarFill').style.width = (left / W * 100) + '%';
+        root.querySelector('#attLeft').textContent = 'New code in ' + Math.ceil(left / 1000) + ' s';
+        if (now > s.endMs) { root.querySelector('#attBig').textContent = 'Ended'; return; }
+        if (w !== lastW) {
+          lastW = w;
+          attHmacCode(secret, w).then(function (c) { root.querySelector('#attBig').textContent = c; });
+        }
+      };
+      var live = function () {
+        call('admin.attendance.live', { sessionId: s.id }).then(function (d) {
+          if (!document.body.contains(root)) return;
+          var late = d.checkedIn.filter(function (x) { return x.late; }).length;
+          root.querySelector('#attCount').innerHTML = '<b>' + d.checkedIn.length + '</b> of ' + d.enrolled + ' checked in' + (late ? ' · ' + late + ' late' : '');
+          root.querySelector('#attList').innerHTML = d.checkedIn.map(function (x) {
+            return '<span class="badge ' + (x.late ? 'gold' : 'green') + '" title="' + esc(attClock(x.at)) + '">' + esc(x.name) + (x.late ? ' · late' : '') + '</span>';
+          }).join(' ');
+        }).catch(function () {});
+      };
+      timer = setInterval(tick, 250); tick();
+      poll = setInterval(live, 15000); live();
+      root.querySelector('#attClose').addEventListener('click', function () {
+        var b = this;
+        confirmDialog('Close check-in?', 'Students who have not checked in will be marked absent for this meeting. You can start it again until ' + attClock(s.end) + '.', 'Close check-in', true).then(function (ok) {
+          if (!ok) return;
+          busy(b, true, 'Closing…');
+          call('admin.attendance.close', { sessionId: s.id }).then(function () { close(); toast('Check-in closed', 'ok'); })
+            .catch(function (err) { busy(b, false); toast(err.message, 'error'); });
+        });
+      });
+    } });
 }
 
 /* ============================== LEARNING SPACE ============================= */
@@ -1660,6 +1910,7 @@ function renderStudentClass(sectionId) {
       '</div>' +
     '</div></div>';
 
+    html += attendanceCardHtml();
     html += learnCardHtml();
 
     if (d.survey && d.survey.url) {
@@ -1750,6 +2001,7 @@ function renderStudentClass(sectionId) {
     setContent(html);
     $('#backHome').addEventListener('click', renderStudentHome);
     fillLearnCard(sec.id);
+    fillAttendanceCard(sec.id);
     bindFileButtons('student.material');
     bindStudentLms(sec.id);
 
@@ -5203,6 +5455,7 @@ function drawGradebook() {
     '<button class="btn sm" id="gbAsg">📝 Problem sets</button>' +
     '<button class="btn sm" id="gbExams">🧪 Exams</button>' +
     '<button class="btn sm" id="gbMsg">✉ Message students</button>' +
+    '<button class="btn sm" id="gbAtt" title="Check-in code for class and attendance record (not part of the grade)">🕘 Attendance</button>' +
     '<button class="btn sm" id="gbLearn" title="Learning-space completion and unit self-assessments">📈 Learning progress</button>' +
     '<button class="btn sm" id="gbPreview" title="See this class as a student sees it (view only)">👁 View as student</button>' +
     '<button class="btn sm gold" id="gbExport">⬇ Class record (PDF)</button>' +
@@ -5354,6 +5607,8 @@ function bindGradebook() {
   if (exBtn) exBtn.addEventListener('click', function () { manageExams(d.section); });
   var msgBtn = $('#gbMsg');
   if (msgBtn) msgBtn.addEventListener('click', function () { manageMessages(d.section); });
+  var attBtn = $('#gbAtt');
+  if (attBtn) attBtn.addEventListener('click', function () { manageAttendance(d.section); });
   var lpBtn = $('#gbLearn');
   if (lpBtn) lpBtn.addEventListener('click', function () { manageLearnProgress(d.section); });
   var pvBtn = $('#gbPreview');

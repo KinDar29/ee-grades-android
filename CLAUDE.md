@@ -309,6 +309,28 @@ change log at the bottom for every change you ship.
   class; `previewClass_` = `studentClassView_` for a blank `__PREVIEW__`
   student) and refuses every other student call client-side; nothing is
   written, no "seen" state, no attempts — no bearing on grades.
+- `Attendance.js` — **attendance** (tracking only, NO bearing on grades —
+  owner's rule). Admin: "🕘 Attendance" on the class page (`manageAttendance`
+  in App.html): today's meetings from master tab **AttendanceSchedule**
+  (Section ID, Day Mon..Sun, Start, End as text 'HH:mm' — data, edit freely)
+  with "▶ Start check-in", "Other time…" for make-up classes, the record
+  (students × meetings: ✓ / L n′ / ✗, totals, ⬇ CSV). Starting a meeting
+  (`admin.attendance.open`) makes an **AttendanceSessions** row with a
+  secret; the code screen (`showAttendanceCode`) shows a 4-digit code =
+  HMAC-SHA256(secret, floor(ms / 120 000)) mod 10000, worked out in the
+  browser (crypto.subtle) — **each code lasts 2 minutes** (owner's choice),
+  the previous one still works 20 s after it changes (`ATT.GRACE_S`); live
+  "N of M checked in" every 15 s; Close check-in. Students: "🕘 Attendance"
+  card on the class page (`fillAttendanceCard`): when a meeting is open
+  (from 30 min before the start until the end, unless closed) they type the
+  code → `student.attendance.checkin` appends to **Attendance** (Session ID,
+  Section ID, Student ID, Checked In At 'yyyy-MM-dd HH:mm:ss', Minutes After
+  Start, Status ON TIME / LATE, Via) without the lock; first row per
+  student + meeting counts. **Late** = more than 15 min after the start
+  (`ATT.LATE_MIN`). No check-in by the end (or after Close) = ABSENT; days
+  with no meeting started are not counted. 5 wrong codes per student per
+  meeting (CacheService). Web portal only — the Android app has no
+  attendance card yet.
 - Standings (`standingOf_` in `Sections.js`), shared by the class record and
   the summary: PASSED, CONDITIONAL (4.00), FAILED, INC, DROPPED, NONE (no
   scores). INC/Dropped are set per student in the admin gradebook and stored in
@@ -1049,4 +1071,18 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   Not done yet: the GitHub Pages short link
   (kindar29.github.io/ee-grades-android) returns 404 — Pages appears to be
   switched off; the owner must re-enable it (Settings → Pages → main /docs).
+- **2026-12-09 07:16** — Portal deployment version 49: **attendance**
+  (`Attendance.js`, routes in `Api.js`, App.html + Styles.html). Owner's
+  choices: check-in by a code shown in class, each code valid 2 minutes,
+  late after 15 minutes, no bearing on grades. Data: master tab
+  AttendanceSchedule — BSEE 2-B Mon/Tue/Wed 07:00–08:00 + Mon 17:00–18:00;
+  BSEE 2-A Tue 12:00–14:00, Tue 17:00–18:00, Wed 13:00–14:00 (AM/PM read by
+  Claude, confirmed by the owner); Sections Schedule text updated to
+  "7-8/5-6 MTW/M" (2-B) and "12-2/5-6/1-2 T/T/W" (2-A). Tested: Node with
+  stubs (slots per weekday, on time / exactly 15:00 / 16 min late, current
+  and previous code within 20 s, older codes refused, 5 wrong tries, close /
+  reopen, absent counts, enrolment check); Chromium with mocks (student
+  card, admin record, code screen); browser HMAC = Node HMAC = Apps Script
+  (`attCode_('abc', 123)` = 4430). A temporary read-only editor function
+  (removed) read both real classes: 15 and 21 students, today's slots right.
 

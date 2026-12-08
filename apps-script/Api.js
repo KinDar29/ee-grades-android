@@ -137,6 +137,11 @@ function route_(action, p, token) {
     case 'student.learn.assess':
       return studentLearnAssess_(requireSession_(token, 'student'), p);
 
+    case 'student.attendance':
+      return studentAttendance_(requireSession_(token, 'student'), p.sectionId);
+    case 'student.attendance.checkin':
+      return studentAttendanceCheckIn_(requireSession_(token, 'student'), p);
+
     case 'student.file':        // Android app 1.2.0: `kind` is the Material ID
     case 'student.material':
       return getMaterialFile_(requireSession_(token, 'student'), p.sectionId, p.id || p.kind);
@@ -267,6 +272,15 @@ function route_(action, p, token) {
     case 'admin.preview.material':
       requireSession_(token, 'admin');
       return getMaterialFile_(PREVIEW_SESSION_, p.sectionId, p.id || p.kind);
+
+    case 'admin.attendance':
+      return adminAttendance_(requireSession_(token, 'admin'), p.sectionId);
+    case 'admin.attendance.open':
+      return adminAttendanceOpen_(requireSession_(token, 'admin'), p);
+    case 'admin.attendance.close':
+      return adminAttendanceClose_(requireSession_(token, 'admin'), p);
+    case 'admin.attendance.live':
+      return adminAttendanceLive_(requireSession_(token, 'admin'), p);
 
     case 'admin.message.recipients':
       return adminMessageRecipients_(requireSession_(token, 'admin'), p);
