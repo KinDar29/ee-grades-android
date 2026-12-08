@@ -30,14 +30,14 @@ var SUBMIT = {
 SCHEMA[SUBMIT.ASSIGN_TAB] = [
   'Assignment ID', 'Section ID', 'Title', 'Instructions', 'Material ID',
   'Assessment ID', 'Due At', 'Allow Late', 'Open', 'Folder ID',
-  'Created At', 'Created By', 'Set Files'
+  'Created At', 'Created By', 'Set Files', 'Late Penalty'
 ];
 // per-student versions: one row per student per assignment, set number kept for good
 SUBMIT.SETS_TAB = 'AssignmentSets';
 SCHEMA[SUBMIT.SETS_TAB] = ['Assignment ID', 'Section ID', 'Student ID', 'Set No', 'Assigned At'];
 SCHEMA[SUBMIT.TAB] = [
   'Submission ID', 'Assignment ID', 'Section ID', 'Student ID', 'Drive File ID',
-  'File Name', 'Size', 'Submitted At', 'Late', 'File Deleted At'
+  'File Name', 'Size', 'Submitted At', 'Late', 'File Deleted At', 'Raw Score'
 ];
 
 /* ------------------------------- helpers -------------------------------- */
@@ -82,8 +82,32 @@ function assignmentOut_(r) {
     allowLate: bool_(r['Allow Late']),
     open: str_(r['Open']) === '' ? true : bool_(r['Open']),
     folderId: str_(r['Folder ID']),
-    sets: setFilesOf_(r)
+    sets: setFilesOf_(r),
+    latePenalty: Math.max(0, num_(r['Late Penalty']) || 0)
   };
+}
+
+/* ---- late penalty: points off for every started minute after the due time ---- */
+
+/** Milliseconds of a 'Submitted At' cell (text stamp or the Date Sheets made of it). */
+function stampMs_(v) {
+  if (v instanceof Date) return v.getTime();
+  var m = str_(v).replace(/^'/, '').match(/^(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  if (!m) return null;
+  var t = m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) + ' ' + ('0' + m[4]).slice(-2) + ':' + m[5] + ':' + (m[6] || '00');
+  return Utilities.parseDate(t, APP.TIMEZONE, 'yyyy-MM-dd HH:mm:ss').getTime();
+}
+
+/** Whole minutes late, rounding any part of a minute up (0 when on time). */
+function minutesLate_(dueMs, submittedMs) {
+  if (dueMs === null || submittedMs === null || submittedMs <= dueMs) return 0;
+  return Math.ceil((submittedMs - dueMs) / 60000);
+}
+
+/** Points taken off a submission row (0 when on time or no penalty). */
+function lateDeduction_(a, r) {
+  if (!r || !a.latePenalty) return 0;
+  return round_(a.latePenalty * minutesLate_(dateTimeMs_(a.dueAt), stampMs_(r['Submitted At'])), 2);
 }
 
 /** Drive file IDs of the per-student versions (JSON list), or []. */
@@ -195,14 +219,20 @@ function latestSubmissions_(assignmentId) {
   return out;
 }
 
-function submissionOut_(r) {
+function submissionOut_(r, a) {
   if (!r) return null;
+  var raw = r['Raw Score'];
+  var minutes = a ? minutesLate_(dateTimeMs_(a.dueAt), stampMs_(r['Submitted At'])) : 0;
   return {
     id: str_(r['Submission ID']),
     fileName: str_(r['File Name']),
     size: num_(r['Size']) || 0,
-    submittedAt: str_(r['Submitted At']),
+    submittedAt: r['Submitted At'] instanceof Date
+      ? Utilities.formatDate(r['Submitted At'], APP.TIMEZONE, 'yyyy-MM-dd HH:mm:ss') : str_(r['Submitted At']),
     late: bool_(r['Late']),
+    minutesLate: minutes,
+    deduction: a ? lateDeduction_(a, r) : 0,
+    rawScore: raw === '' || raw === null || raw === undefined || isNaN(raw) ? null : Number(raw),
     fileDeleted: !!str_(r['File Deleted At'])
   };
 }
@@ -348,7 +378,8 @@ function createAssignment_(session, p) {
         'Assessment ID': assessmentId, 'Due At': "'" + due, 'Allow Late': p.allowLate ? 'TRUE' : 'FALSE',
         'Open': p.open === false ? 'FALSE' : 'TRUE', 'Folder ID': folder.getId(),
         'Created At': nowStamp_(), 'Created By': session.id,
-        'Set Files': setFiles.length ? JSON.stringify(setFiles) : ''
+        'Set Files': setFiles.length ? JSON.stringify(setFiles) : '',
+        'Late Penalty': p.allowLate && num_(p.latePenalty) > 0 ? num_(p.latePenalty) : ''
       });
     });
     logAction_(session.id, session.role, 'ASSIGNMENT_CREATE', sec.id, { title: title, sections: targets.join(',') });
@@ -374,6 +405,7 @@ function updateAssignment_(session, p) {
     }
     if (p.allowLate !== undefined) patch['Allow Late'] = p.allowLate ? 'TRUE' : 'FALSE';
     if (p.open !== undefined) patch['Open'] = p.open ? 'TRUE' : 'FALSE';
+    if (p.latePenalty !== undefined) patch['Late Penalty'] = num_(p.latePenalty) > 0 ? num_(p.latePenalty) : '';
     updateObject_(sh, row._row, patch);
     logAction_(session.id, session.role, 'ASSIGNMENT_UPDATE', p.sectionId, { id: p.id, fields: Object.keys(patch).join(',') });
     return adminAssignments_(session, p.sectionId);
@@ -418,7 +450,7 @@ function adminSubmissions_(session, sectionId, assignmentId) {
       return {
         studentId: s.studentId,
         name: [s.lastName, s.firstName].filter(function (x) { return x; }).join(', ') || s.studentId,
-        submission: submissionOut_(latest[s.studentId.toLowerCase()]),
+        submission: submissionOut_(latest[s.studentId.toLowerCase()], a),
         setNo: sets[s.studentId.toLowerCase()] || null,
         score: score === null || score === undefined || score === '' || isNaN(score) ? null : Number(score)
       };
@@ -431,9 +463,23 @@ function adminSubmissions_(session, sectionId, assignmentId) {
 function gradeSubmissions_(session, p) {
   var a = assignmentById_(p.sectionId, p.assignmentId);
   if (!a.assessmentId) throw new Error('This problem set has no gradebook column.');
+  // the typed score is the score before the late deduction; the gradebook gets
+  // the score after it, and the typed one is kept on the submission row
+  var latest = a.latePenalty ? latestSubmissions_(a.id) : {};
+  var rawCells = [];
   var res = saveScores_(session, p.sectionId, (p.changes || []).map(function (c) {
-    return { studentId: c.studentId, assessmentId: a.assessmentId, value: c.value };
+    var v = str_(c.value), r = latest[str_(c.studentId).toLowerCase()];
+    var off = r ? lateDeduction_(a, r) : 0;
+    if (r && a.latePenalty) rawCells.push({ row: r._row, value: v === '' ? '' : Number(v) });
+    if (v !== '' && !isNaN(v) && off > 0) v = String(Math.max(0, round_(Number(v) - off, 2)));
+    return { studentId: c.studentId, assessmentId: a.assessmentId, value: v };
   }));
+  if (rawCells.length) {
+    var sh = tab_(SUBMIT.TAB);
+    var heads = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return str_(h); });
+    var col = heads.indexOf('Raw Score') + 1;
+    if (col > 0) rawCells.forEach(function (c) { sh.getRange(c.row, col).setValue(c.value); });
+  }
   var out = adminSubmissions_(session, p.sectionId, p.assignmentId);
   out.saved = res.saved;
   out.problems = res.problems || [];
@@ -519,9 +565,9 @@ function studentAssignments_(sectionId, me, assessments) {
     return {
       id: a.id, title: a.title, instructions: a.instructions, materialId: a.materialId,
       sets: a.sets.length, mySet: mySets[a.id] || null,
-      dueAt: a.dueAt, allowLate: a.allowLate, pastDue: pastDue,
+      dueAt: a.dueAt, allowLate: a.allowLate, latePenalty: a.allowLate ? a.latePenalty : 0, pastDue: pastDue,
       canSubmit: !pastDue || a.allowLate,
-      submission: submissionOut_(mine),
+      submission: submissionOut_(mine, a),
       score: scored ? Number(raw) : null,
       max: col ? col.max : null
     };
@@ -561,5 +607,7 @@ function submitAssignment_(session, p) {
   if (prev && str_(prev['Drive File ID']) && !str_(prev['File Deleted At'])) {
     try { DriveApp.getFileById(str_(prev['Drive File ID'])).setTrashed(true); } catch (err) { /* gone */ }
   }
-  return { submittedAt: stamp, late: late, fileName: name, size: bytes.length, replaced: !!prev };
+  var minutes = late ? minutesLate_(dueMs, stampMs_(stamp)) : 0;
+  return { submittedAt: stamp, late: late, minutesLate: minutes, deduction: round_(a.latePenalty * minutes, 2),
+    fileName: name, size: bytes.length, replaced: !!prev };
 }
