@@ -1075,12 +1075,18 @@ function fillLearnCard(sectionId) {
             '<span class="t-no">' + esc(t.no) + '</span><span class="t-title">' + esc(t.title) + '</span>' +
             (t.kind === 'LAB' ? '<span class="badge">Laboratory</span>' : '') + '<span class="chev">›</span></button>';
         }).join('') +
+        (u.outcomes && u.outcomes.length ? '<button class="learn-topic learn-supp" data-assessunit="' + u.no + '">' +
+          '<span class="t-no">🪞</span><span class="t-title">Unit ' + esc(u.roman) + ' self-assessment' +
+          (st && st.hasAssessment ? (st.assessed ? ' · answered' : st.canAssess ? ' · ready to answer' : ' · opens at 100%') : '') +
+          '</span><span class="chev">›</span></button>' : '') +
         '<button class="btn sm" data-openunit="' + u.no + '" style="margin-top:8px">Open Unit ' + esc(u.roman) + ' →</button></div></details>';
     }).join('');
     box.addEventListener('click', function (e) {
       if (learnAssessClicks(sectionId, e)) return;
       var t = e.target.closest('[data-topic]');
       if (t) { renderLearnTopic(sectionId, Number(t.dataset.unit), t.dataset.topic); return; }
+      var sa = e.target.closest('[data-assessunit]');
+      if (sa) { renderLearnUnit(sectionId, Number(sa.dataset.assessunit), true); return; }
       var u = e.target.closest('[data-openunit]');
       if (u) renderLearnUnit(sectionId, Number(u.dataset.openunit));
     });
