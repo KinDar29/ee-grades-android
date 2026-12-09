@@ -6,10 +6,11 @@
  *
  *  The instructor starts check-in for a class meeting (a slot from the class
  *  schedule or any other time). The portal then shows a 4-digit code that
- *  changes every 2 minutes; a code works for its own 2 minutes plus a short
+ *  changes every 15 minutes; a code works for its own 15 minutes plus a short
  *  grace for the request in flight. Students type it on their class page.
  *  Each check-in records the date and time; it is LATE when it is more than
- *  15 minutes after the meeting's start. A student with no check-in for a
+ *  15 minutes after the meeting's start — or, when check-in was started after
+ *  the start, more than 15 minutes after check-in was started. A student with no check-in for a
  *  meeting that has ended (or was closed) is ABSENT.
  *
  *  Codes: HMAC-SHA256(session secret, window number), first 4 bytes mod 10000.
@@ -27,7 +28,7 @@ var ATT = {
   SESS: 'AttendanceSessions',
   LOG: 'Attendance',
   LATE_MIN: 15,          // late = more than this many minutes after the start
-  WINDOW_S: 120,         // each code lasts 2 minutes (owner's choice)
+  WINDOW_S: 900,         // each code lasts 15 minutes (owner's choice, 2026-12-09)
   GRACE_S: 20,           // the previous code still works this long after it changes
   EARLY_MIN: 30,         // check-in can open this long before the start
   MAX_WRONG: 5           // wrong codes per student per meeting
@@ -90,10 +91,12 @@ function attSessionRows_(sectionId) {
 function attSessionOut_(r, nowMs) {
   var date = attDate_(r['Date']), start = attTime_(r['Start']), end = attTime_(r['End']);
   var startMs = attMs_(date, start), endMs = attMs_(date, end);
+  var opened = stampMs_(r['Opened At']);
+  var lateFrom = Math.max(startMs, opened || startMs);
   var closed = !!str_(r['Closed At']) || nowMs > endMs;
   return {
     id: str_(r['Session ID']), sectionId: str_(r['Section ID']), date: date, day: attDayOf_(date),
-    start: start, end: end, startMs: startMs, endMs: endMs,
+    start: start, end: end, startMs: startMs, endMs: endMs, lateFromMs: lateFrom,
     open: !closed && nowMs >= startMs - ATT.EARLY_MIN * 60000,
     closed: closed, closedEarly: !!str_(r['Closed At'])
   };
@@ -183,7 +186,7 @@ function adminAttendanceOpen_(session, p) {
     } else {
       hit = {
         'Session ID': uid_('ATT'), 'Section ID': sid, 'Date': "'" + date, 'Start': "'" + start, 'End': "'" + end,
-        'Secret': Utilities.getUuid().replace(/-/g, ''), 'Opened At': nowStamp_(), 'Opened By': session.id, 'Closed At': ''
+        'Secret': Utilities.getUuid().replace(/-/g, ''), 'Opened At': "'" + nowStamp_(), 'Opened By': session.id, 'Closed At': ''
       };
       appendObject_(sh, hit);
       hit['Date'] = date; hit['Start'] = start; hit['End'] = end;
@@ -262,7 +265,7 @@ function studentAttendanceCheckIn_(session, p) {
       (ATT.MAX_WRONG - wrong - 1) + ' tr' + (ATT.MAX_WRONG - wrong - 1 === 1 ? 'y' : 'ies') + ' left.');
   }
   var minutes = Math.max(0, Math.floor((now - s.startMs) / 60000));
-  var late = now - s.startMs > ATT.LATE_MIN * 60000;
+  var late = now - s.lateFromMs > ATT.LATE_MIN * 60000;
   var stamp = Utilities.formatDate(new Date(now), APP.TIMEZONE, 'yyyy-MM-dd HH:mm:ss');
   appendObject_(tab_(ATT.LOG), {
     'Session ID': s.id, 'Section ID': s.sectionId, 'Student ID': me, 'Checked In At': "'" + stamp,

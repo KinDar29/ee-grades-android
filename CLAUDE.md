@@ -298,6 +298,14 @@ change log at the bottom for every change you ship.
   first item directly (no topic page; crumbs and "Back to Unit" skip it).
   Lecture files may load libraries from cdnjs (KaTeX 0.16.9). To change a
   lecture, replace the Drive file's content (cache clears in 10 min).
+  **Exercises keep their numbers** (`learnAddExerciseKeeper_`, added by
+  `studentLearnItem_` to every EXERCISE item, first thing in <head>):
+  Math.random becomes a seeded generator; the seed and typed answers are
+  saved (app WebView: its own localStorage; portal: the frame has no
+  storage, so App.html passes the saved state in as `window.__EE_EX__` and
+  stores what the frame posts as {eeExKey, eeExState} under
+  `ee.ex.<student>.<item>`). A reload or lost connection brings back the same
+  problem and answers; only #btnNew starts a new seed. Preview: not added.
   `student.learn` (enrolled only), `learnOutline_`. Each unit in the class
   page outline ends with a "🪞 Unit … self-assessment" row
   (`data-assessunit`) that opens the unit page at its self-assessment card. EE124's outline seeded
@@ -318,8 +326,9 @@ change log at the bottom for every change you ship.
   (`admin.attendance.open`) makes an **AttendanceSessions** row with a
   secret; the code screen (`showAttendanceCode`) shows a 4-digit code =
   HMAC-SHA256(secret, floor(ms / 120 000)) mod 10000, worked out in the
-  browser (crypto.subtle) — **each code lasts 2 minutes** (owner's choice),
-  the previous one still works 20 s after it changes (`ATT.GRACE_S`); live
+  browser (crypto.subtle) — **each code lasts 15 minutes** (owner's choice,
+  2026-12-09; was 2 min), the previous one still works 20 s after it
+  changes (`ATT.GRACE_S`); live
   "N of M checked in" every 15 s; Close check-in. Students: "🕘 Attendance"
   card on the class page (`fillAttendanceCard`): when a meeting is open
   (from 30 min before the start until the end, unless closed) they type the
@@ -327,7 +336,8 @@ change log at the bottom for every change you ship.
   Section ID, Student ID, Checked In At 'yyyy-MM-dd HH:mm:ss', Minutes After
   Start, Status ON TIME / LATE, Via) without the lock; first row per
   student + meeting counts. **Late** = more than 15 min after the start
-  (`ATT.LATE_MIN`). No check-in by the end (or after Close) = ABSENT; days
+  (`ATT.LATE_MIN`) — or after check-in was started (`Opened At`) when the
+  instructor started it after the scheduled start (`lateFromMs`). No check-in by the end (or after Close) = ABSENT; days
   with no meeting started are not counted. 5 wrong codes per student per
   meeting (CacheService). Web portal only — the Android app has no
   attendance card yet.
@@ -1085,4 +1095,32 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   card, admin record, code screen); browser HMAC = Node HMAC = Apps Script
   (`attCode_('abc', 123)` = 4430). A temporary read-only editor function
   (removed) read both real classes: 15 and 21 students, today's slots right.
+- **2026-12-09 08:38** — Portal deployment version 50: attendance codes last
+  **15 minutes**; late is counted from when check-in was started if it was
+  started after the scheduled time; **exercises keep their numbers and the
+  typed answers** through reloads (portal and app 1.3.x, no app update).
+  Data: today's BSEE 2-B meeting (opened 07:28) — all 15 check-ins set to ON
+  TIME (Attendance F2:F16), owner: they were on time, check-in was started
+  late. Tested: attendance in Node (25 checks incl. opened-late rule);
+  every exercise page (31 files) in Chromium — reload gives the same problem
+  and answers, "New" gives a new one that also survives a reload — in the
+  portal's sandboxed frame and the app's way (own localStorage); after
+  deploying, a temporary read-only editor function (removed) confirmed a
+  real student's exercise carries the keeper and a lecture does not.
+- **2026-12-09 08:50** — Data only: **EE124 problem sets for Units II–VII
+  rebuilt** (owner: they must include problems like his board-exam
+  supplementary problems and items for the learning outcomes). 50 sets per
+  unit, 10 problems × 10 points, every problem tagged with its unit outcome;
+  board-exam-type problems (new numbers, same kind as the unit's
+  supplementary problems) marked: II 8, III 6, IV 6, V 9, VI 8, VII 0 (the
+  owner's reviewer has no two-port board problems). Each answer is checked
+  inside its generator by a second method (e.g. S = VI* vs ΣI²R, full-circuit
+  solve vs Thévenin, wattmeter phasors vs √3VLIL cos(30°±θ), sequence
+  analysis vs synthesis, nodal T-network vs z formulas); 0 failures in
+  300 sets. New Drive folders in root → "Problem Sets (per student)":
+  "EE124 Unit II - Problem Set 2 - 50 sets, outcomes + board-exam type (use
+  this folder)" … Unit VII (zips, unpacked on first use) + "… ANSWER KEY
+  (instructor only, 2026-12-09).pdf" beside them. The Dec 4–5 set folders
+  are superseded (not deleted). Not posted yet: due dates not given.
+  Generators kept out of this repo (problem text stays private).
 

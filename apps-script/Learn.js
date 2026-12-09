@@ -190,7 +190,48 @@ function studentLearnItem_(session, sectionId, itemId) {
     var st = learnStatus_(d.units, learnOutcomes_(d.section.subjectId), me, d.section.subjectId, null, true);
     if (st.units[hit.unit.no] && st.units[hit.unit.no].locked) throw new Error(learnLockedMessage_(d.units, hit.unit.no));
   }
-  return learnItem_(sid, itemId);
+  var out = learnItem_(sid, itemId);
+  if (out.type === 'EXERCISE') {
+    out.exKey = 'ee.ex.' + me + '.' + out.id;
+    out.html = learnAddExerciseKeeper_(out.html, out.exKey);
+  }
+  return out;
+}
+
+/**
+ * Keeps an exercise's numbers and the student's typed answers through a
+ * reload or a lost connection (owner's request, 2026-12-09): Math.random is
+ * replaced by a seeded generator whose seed is saved, so the page draws the
+ * same problem again; typed answers are saved as they change and put back.
+ * Only "New" (#btnNew) starts a new seed. Saved where the page can: in the
+ * app's WebView its own localStorage; in the portal's sandboxed frame
+ * (no storage) the parent page keeps it — it passes the saved state in as
+ * window.__EE_EX__ and stores what the frame posts ({eeExKey, eeExState}).
+ * Put first in <head>, before the page's own scripts.
+ */
+function learnAddExerciseKeeper_(html, key) {
+  var js = '<script>(function(){var K=' + JSON.stringify(key) + ',P=("__EE_EX__" in window),st=P?window.__EE_EX__:null,ls=null;' +
+    'try{ls=window.localStorage;ls.getItem(K);}catch(e){ls=null;}' +
+    'if(!P&&ls){try{st=JSON.parse(ls.getItem(K)||"null");}catch(e){st=null;}}' +
+    'function r32(){try{var a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]||7;}catch(e){return ((Date.now()*1103515245)>>>0)||7;}}' +
+    'if(!st||!st.seed)st={seed:r32(),inputs:{}};if(!st.inputs)st.inputs={};var s=st.seed>>>0;' +
+    'Math.random=function(){s=(s+0x6D2B79F5)>>>0;var t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};' +
+    'function save(){var j=JSON.stringify(st);if(ls){try{ls.setItem(K,j);}catch(e){}}try{parent.postMessage({eeExKey:K,eeExState:st},"*");}catch(e){}}' +
+    'function key(el,i){if(el.type==="radio"||el.type==="checkbox")return "c:"+(el.name||el.id||i)+":"+el.value;return el.id?"#"+el.id:(el.name?"n:"+el.name:"i:"+i);}' +
+    'function fields(){return Array.prototype.slice.call(document.querySelectorAll("input,select,textarea"));}' +
+    'function rec(e){var el=e.target;if(!el||!/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName))return;var f=fields(),i=f.indexOf(el);' +
+    'if(el.type==="radio"){f.forEach(function(o,j){if(o.type==="radio"&&o.name===el.name)delete st.inputs[key(o,j)];});}' +
+    'st.inputs[key(el,i)]=(el.type==="radio"||el.type==="checkbox")?(el.checked?1:0):el.value;save();}' +
+    'document.addEventListener("input",rec,true);document.addEventListener("change",rec,true);' +
+    'document.addEventListener("click",function(e){var b=e.target&&e.target.closest?e.target.closest("button"):null;' +
+    'if(b&&b.id==="btnNew"){st={seed:r32(),inputs:{}};s=st.seed>>>0;save();}},true);' +
+    'function put(){fields().forEach(function(el,i){var k=key(el,i);if(!(k in st.inputs))return;var v=st.inputs[k];' +
+    'if(el.type==="radio"||el.type==="checkbox")el.checked=!!v;else if(el.value!==v)el.value=v;});}' +
+    'function start(){put();setTimeout(put,300);setTimeout(put,1200);}' +
+    'if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else setTimeout(start,0);' +
+    'save();})();<\/script>';
+  if (/<head(\s[^>]*)?>/i.test(html)) return html.replace(/<head(\s[^>]*)?>/i, function (m) { return m + js; });
+  return js + html;
 }
 
 /* -------------------------------- preview ------------------------------- */

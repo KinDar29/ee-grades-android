@@ -887,7 +887,7 @@ function fillAttendanceCard(sectionId) {
   if (!box) return;
   if (S.preview) {
     box.innerHTML = '<p class="small muted" style="margin:0">Students check in here during class by typing the 4-digit code you show on your screen ' +
-      '(it changes every 2 minutes). They also see how many times they were present, late and absent. Attendance does not count toward grades.</p>';
+      '(it changes every 15 minutes). They also see how many times they were present, late and absent. Attendance does not count toward grades.</p>';
     return;
   }
   call('student.attendance', { sectionId: sectionId }).then(function (d) {
@@ -897,7 +897,7 @@ function fillAttendanceCard(sectionId) {
     var html = '';
     if (o && o.status === 'PENDING') {
       html += '<div class="att-open"><div><b>Class is on now</b> · ' + esc(attDayText(o.date, o.day)) + ', ' + esc(attClock(o.start)) + '–' + esc(attClock(o.end)) +
-        '<div class="small muted">Type the 4-digit code on your instructor’s screen. After ' + d.lateMinutes + ' minutes from the start you are marked late.</div></div>' +
+        '<div class="small muted">Type the 4-digit code on your instructor’s screen. More than ' + d.lateMinutes + ' minutes after the start (or after check-in opened, if it opened late) counts as late.</div></div>' +
         '<div class="row" style="gap:8px;margin-top:10px"><input id="attCode" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="0000" class="att-code-in">' +
         '<button class="btn primary" id="attGo">Check in</button></div><div id="attMsg" class="small" style="margin-top:6px"></div></div>';
     } else if (o) {
@@ -994,7 +994,7 @@ function manageAttendance(section) {
           '<div class="att-today"><div><b>Today</b> · ' + esc(attDayText(d.today, d.todayDay)) + '</div>' +
             '<div class="row wrap" style="gap:8px;margin-top:8px">' + (slots || '<span class="small muted">No class on the schedule today.</span>') +
             ' <button class="btn" id="attOther">Other time…</button></div>' +
-            '<div class="small muted" style="margin-top:8px">Schedule: ' + esc(sched) + ' · late = more than ' + d.lateMinutes + ' minutes after the start · each code lasts 2 minutes · not part of the grade</div></div>' +
+            '<div class="small muted" style="margin-top:8px">Schedule: ' + esc(sched) + ' · late = more than ' + d.lateMinutes + ' minutes after the start (or after you start check-in, if you start it late) · each code lasts 15 minutes · not part of the grade</div></div>' +
           '<div class="row" style="gap:10px;margin:14px 0 6px;align-items:center"><b>' + ses.length + '</b> meeting' + (ses.length === 1 ? '' : 's') + ' · ' + d.students.length + ' students' +
             '<div class="spacer"></div><button class="btn sm" id="attCsv"' + (ses.length ? '' : ' disabled') + '>⬇ CSV</button><button class="btn sm" id="attReload">↻ Refresh</button></div>' +
           (ses.length ? '<div class="table-wrap"><table class="lprog-t att-t">' + head + rows + '</table></div>'
@@ -1051,14 +1051,14 @@ function manageAttendance(section) {
 
 /** The code screen: big code, countdown, who has checked in. */
 function showAttendanceCode(section, r, onDone) {
-  var s = r.session, secret = r.secret, W = (r.windowSeconds || 120) * 1000;
+  var s = r.session, secret = r.secret, W = (r.windowSeconds || 900) * 1000;
   var offset = r.serverNow - Date.now();
   openModal({ title: 'Check-in · ' + (section.subjectCode || '') + ' ' + section.name + ' · ' + attClock(s.start) + '–' + attClock(s.end), wide: true,
     body: '<div class="att-screen"><div class="small muted">Students: open this class in the portal and type</div>' +
       '<div class="att-big" id="attBig">····</div><div class="att-bar"><span id="attBarFill"></span></div>' +
       '<div class="small muted" id="attLeft"></div>' +
       '<div class="att-count" id="attCount">0 checked in</div><div class="att-list" id="attList"></div></div>',
-    footer: '<span class="small muted">Late after ' + attClock(attAddMin(s.start, r.lateMinutes || 15)) + ' · closes by itself at ' + attClock(s.end) + '</span>' +
+    footer: '<span class="small muted">Late after ' + attClock(new Date((s.lateFromMs || s.startMs) + (r.lateMinutes || 15) * 60000 + 8 * 3600000).toISOString().slice(11, 16)) + ' · closes by itself at ' + attClock(s.end) + '</span>' +
       '<div class="spacer"></div><button class="btn danger" id="attClose">Close check-in</button><button class="btn" data-close="1">Hide</button>',
     onMount: function (root, close) {
       var lastW = null, timer, poll;
@@ -1066,7 +1066,7 @@ function showAttendanceCode(section, r, onDone) {
         if (!document.body.contains(root)) { clearInterval(timer); clearInterval(poll); if (onDone) onDone(); return; }
         var now = Date.now() + offset, w = Math.floor(now / W), left = W - (now - w * W);
         root.querySelector('#attBarFill').style.width = (left / W * 100) + '%';
-        root.querySelector('#attLeft').textContent = 'New code in ' + Math.ceil(left / 1000) + ' s';
+        var sec = Math.ceil(left / 1000); root.querySelector('#attLeft').textContent = 'New code in ' + (sec >= 60 ? Math.floor(sec / 60) + ' min ' + ('0' + sec % 60).slice(-2) + ' s' : sec + ' s');
         if (now > s.endMs) { root.querySelector('#attBig').textContent = 'Ended'; return; }
         if (w !== lastW) {
           lastW = w;
@@ -1513,6 +1513,10 @@ window.addEventListener('message', function (e) {
     });
     return;
   }
+  if (f && e.source === f.contentWindow && e.data && e.data.eeExKey && S.learnOpen && S.learnOpen.exKey === e.data.eeExKey) {
+    try { localStorage.setItem(e.data.eeExKey, JSON.stringify(e.data.eeExState)); } catch (err) { /* storage full or off */ }
+    return;
+  }
   if (!f || e.source !== f.contentWindow || !e.data || typeof e.data.eeLearnHeight !== 'number') return;
   f.style.height = Math.max(200, Math.min(e.data.eeLearnHeight + 4, 60000)) + 'px';
 });
@@ -1555,6 +1559,14 @@ function renderLearnItem(sectionId, unitNo, topicId, itemId) {
         (next ? '<button class="btn ghost sm" data-item="' + esc(next.id) + '">' + esc(next.title) + ' →</button>' : '') +
       '</div>');
     var html = String(it.html || '');
+    if (it.exKey) {
+      // the frame has no storage of its own: hand it what it saved last time (see learnAddExerciseKeeper_)
+      var saved = null;
+      try { saved = JSON.parse(localStorage.getItem(it.exKey) || 'null'); } catch (e) { saved = null; }
+      var pre = '<script>window.__EE_EX__=' + JSON.stringify(saved).replace(/</g, '\\u003c') + ';<\/script>';
+      html = /<head(\s[^>]*)?>/i.test(html) ? html.replace(/<head(\s[^>]*)?>/i, function (m) { return m + pre; }) : pre + html;
+      S.learnOpen.exKey = it.exKey;
+    }
     var extra = LEARN_FRAME_SIZER + (ist && ist.need === 'PASSED' ? LEARN_PASS_REPORTER : '');
     html = /<\/body>/i.test(html) ? html.replace(/<\/body>(?![\s\S]*<\/body>)/i, function () { return extra + '</body>'; }) : html + extra;
     if (ist && ist.need === 'OPENED' && !ist.done) learnMark(sectionId, it.id, 'OPENED');
