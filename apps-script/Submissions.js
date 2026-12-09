@@ -30,7 +30,7 @@ var SUBMIT = {
 SCHEMA[SUBMIT.ASSIGN_TAB] = [
   'Assignment ID', 'Section ID', 'Title', 'Instructions', 'Material ID',
   'Assessment ID', 'Due At', 'Allow Late', 'Open', 'Folder ID',
-  'Created At', 'Created By', 'Set Files', 'Late Penalty'
+  'Created At', 'Created By', 'Set Files', 'Late Penalty', 'Answer Key'
 ];
 // per-student versions: one row per student per assignment, set number kept for good
 SUBMIT.SETS_TAB = 'AssignmentSets';
@@ -83,7 +83,8 @@ function assignmentOut_(r) {
     open: str_(r['Open']) === '' ? true : bool_(r['Open']),
     folderId: str_(r['Folder ID']),
     sets: setFilesOf_(r),
-    latePenalty: Math.max(0, num_(r['Late Penalty']) || 0)
+    latePenalty: Math.max(0, num_(r['Late Penalty']) || 0),
+    answerKey: str_(r['Answer Key'])
   };
 }
 
@@ -347,6 +348,7 @@ function createAssignment_(session, p) {
   });
 
   var setFiles = str_(p.setFolder) ? setFilesFromFolder_(p.setFolder) : [];
+  var keyFile = str_(p.setFolder) ? answerKeyInFolder_(p.setFolder) : '';
 
   // the linked material, matched in each sibling by its Drive file
   var mat = null;
@@ -379,7 +381,8 @@ function createAssignment_(session, p) {
         'Open': p.open === false ? 'FALSE' : 'TRUE', 'Folder ID': folder.getId(),
         'Created At': nowStamp_(), 'Created By': session.id,
         'Set Files': setFiles.length ? JSON.stringify(setFiles) : '',
-        'Late Penalty': p.allowLate && num_(p.latePenalty) > 0 ? num_(p.latePenalty) : ''
+        'Late Penalty': p.allowLate && num_(p.latePenalty) > 0 ? num_(p.latePenalty) : '',
+        'Answer Key': keyFile
       });
     });
     logAction_(session.id, session.role, 'ASSIGNMENT_CREATE', sec.id, { title: title, sections: targets.join(',') });
@@ -397,7 +400,10 @@ function updateAssignment_(session, p) {
     if (p.title !== undefined && str_(p.title)) patch['Title'] = str_(p.title).slice(0, 120);
     if (p.instructions !== undefined) patch['Instructions'] = str_(p.instructions).slice(0, 2000);
     if (p.materialId !== undefined) patch['Material ID'] = str_(p.materialId);
-    if (p.setFolder !== undefined && str_(p.setFolder)) patch['Set Files'] = JSON.stringify(setFilesFromFolder_(p.setFolder));
+    if (p.setFolder !== undefined && str_(p.setFolder)) {
+      patch['Set Files'] = JSON.stringify(setFilesFromFolder_(p.setFolder));
+      patch['Answer Key'] = answerKeyInFolder_(p.setFolder);
+    }
     if (p.dueAt !== undefined) {
       var due = dateTimeText_(p.dueAt);
       if (!due) throw new Error('Please set the due date and time.');
@@ -441,8 +447,13 @@ function adminSubmissions_(session, sectionId, assignmentId) {
   var latest = latestSubmissions_(a.id);
   var dueMs = dateTimeMs_(a.dueAt);
   var sets = a.sets.length ? setNumbers_(a.id) : {};
+  var typed = a.answerKey ? latestAnswers_(a.id) : {};
+  var ungraded = 0;
+  for (var tk in typed) if (!str_(typed[tk]['Graded At'])) ungraded++;
   return {
     assignment: a,
+    hasKey: !!a.answerKey,
+    ungraded: ungraded,
     max: col ? col.max : null,
     columnName: col ? col.name : null,
     students: data.roster.map(function (s) {
@@ -452,6 +463,7 @@ function adminSubmissions_(session, sectionId, assignmentId) {
         name: [s.lastName, s.firstName].filter(function (x) { return x; }).join(', ') || s.studentId,
         submission: submissionOut_(latest[s.studentId.toLowerCase()], a),
         setNo: sets[s.studentId.toLowerCase()] || null,
+        answers: answersOut_(typed[s.studentId.toLowerCase()], a),
         score: score === null || score === undefined || score === '' || isNaN(score) ? null : Number(score)
       };
     }),
@@ -546,6 +558,14 @@ function studentAssignments_(sectionId, me, assessments) {
   var myId = str_(me.studentId).toLowerCase();
   var now = new Date().getTime();
   var mySets = {};
+  var myAnswers = {};
+  if (list.some(function (a) { return a.answerKey; })) {
+    readTable_(tab_(AUTO.TAB)).rows.forEach(function (r) {
+      if (str_(r['Student ID']).toLowerCase() !== myId) return;
+      var id = str_(r['Assignment ID']), prev = myAnswers[id];
+      if (!prev || str_(r['Saved At']) >= str_(prev['Saved At'])) myAnswers[id] = r;
+    });
+  }
   if (list.some(function (a) { return a.sets.length; })) {
     readTable_(tab_(SUBMIT.SETS_TAB)).rows.forEach(function (r) {
       if (str_(r['Student ID']).toLowerCase() === myId) mySets[str_(r['Assignment ID'])] = Number(r['Set No']) || 0;
@@ -567,6 +587,8 @@ function studentAssignments_(sectionId, me, assessments) {
       sets: a.sets.length, mySet: mySets[a.id] || null,
       dueAt: a.dueAt, allowLate: a.allowLate, latePenalty: a.allowLate ? a.latePenalty : 0, pastDue: pastDue,
       canSubmit: !pastDue || a.allowLate,
+      typed: !!a.answerKey,
+      answers: answersOut_(myAnswers[a.id] || null, a),
       submission: submissionOut_(mine, a),
       score: scored ? Number(raw) : null,
       max: col ? col.max : null

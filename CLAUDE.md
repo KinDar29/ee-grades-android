@@ -198,6 +198,28 @@ change log at the bottom for every change you ship.
   latest Submissions row's `Raw Score`, so reopening shows the typed score
   and re-saving never deducts twice. Scores typed straight into the
   gradebook are NOT deducted. Students see the rule and their minutes late.
+- `AutoGrade.js` — **typed final answers, graded automatically** (owner's
+  choice 2026-12-09: handwriting can't be read reliably, so students type each
+  final answer in the portal and upload the solution PDF as proof of work). A
+  problem set has an answer key when its set folder holds `answer-key.json`
+  (Assignments `Answer Key` = its file ID, picked up when the folder link is
+  pasted; Problem Set 1 rows set by hand). Key = per set, items in order, each
+  item = fields `{l, u, k: num|ang|cx|pf|ch, v, at?, s?, o?}`; an item counts
+  only when every field is right (no partial credit): num within 1% (or `at`),
+  ang ±1°, cx magnitude 1% + angle 1° (polar `12.5<-36.87` or `10-j7.5`), pf
+  1% + lagging/leading (any sense ≥ 0.995), ch equal. Points = 100 ÷ items.
+  Students: "✎ Type my answers" (`openAnswerForm`, draft in localStorage
+  `ee.ans.<id>.<asg>`, unreadable entries shown red) → `student.answers` (labels
+  only, never values) / `student.answers.save` (appends to master tab
+  `Answers`, no lock, latest row counts; refused once graded). Grading
+  (`gradeTypedAnswers_`): automatically when the admin opens the problem set's
+  submissions after the due time (new rows only), or "✓ Grade typed answers"
+  (again = everyone, replaces hand-typed scores of those students); late
+  deduction from the later of answers and PDF; students without typed answers
+  untouched; after grading the student sees ✓/✗ per item. Admin "Answers"
+  shows typed vs key. Generators + README ("EE124 problem-set banks …zip",
+  root → Problem Sets (per student)) rebuild any unit with `--seed N` for a
+  new semester (seed 0 = Dec 2026 sets); question text stays out of this repo.
 - `Exams.js` — **Exams**: question bank = one Google Sheet per subject (root →
   "Question Banks", tab "Questions": ID, Unit, CO, Level, Question, A–D,
   Answer, Image; blank IDs filled on check; tab `QuestionBanks` maps subject →
@@ -1123,4 +1145,23 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   (instructor only, 2026-12-09).pdf" beside them. The Dec 4–5 set folders
   are superseded (not deleted). Not posted yet: due dates not given.
   Generators kept out of this repo (problem text stays private).
+- **2026-12-09 10:30** — Portal deployment version 51: **typed final answers
+  + automatic grading** for problem sets (`AutoGrade.js`, see its note; owner:
+  type answers + PDF, 50 items × 2 points for Units II–VII, no partial credit,
+  within 1%, Unit I stays 10 × 10). Data: Units II–VII rebuilt as **50 items
+  per set** with a boxed solution space per problem and an answer line per
+  item (8–9 pages a set), 0 failed second-method checks over 300 sets and 3
+  extra seeds; every one of 10 062 item values matched the earlier checked
+  answers. New Drive folders (root → Problem Sets (per student)), each with the
+  set zip + `answer-key.json`; keys (PDF) beside them: II
+  `150iqcsP4GguxwT7YTjl7rLOTfZgpv0hV`, III `1Gbl6S-6CYRgB1adKyd6Pwy_50jYzMg1h`,
+  IV `1TFWE7rFRUrY1yLCJGuoCRGnKsX-PJNA1`, V `1v2mw_7cnVUU6fw7lW0kezryWK6NJCktA`,
+  VI `1mSo9SgU5mdiMgSCMYeeHMgGCrfIsHAEV`, VII `1C5xa-umdjb5-_0fmqn1Cbg0s9oqjPsT4`.
+  The 08:50 10-item folders were trashed (never posted). Unit I: key
+  `1PL8XO-2OJnY0h0LqNug7jJcdlQiLV8ex` in its set folder, Assignments column
+  `Answer Key` added and set for both Problem Set 1 rows, instructions mention
+  typed answers. Bank zip `1xlBkLW1ESSsP_zGdR2SFRHZ4sEOnK7jd`. Tested: grader
+  in Node on all 15 500 items of the 7 keys (right answers typed polar and
+  rectangular all ✓, 3%/3° off all ✗ except dB answers, which have a ±0.1 dB
+  band), save/late/lock/grade flow with stubs, UI in Chromium with mocks.
 
