@@ -1170,3 +1170,6 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   Darisan, Fernandez (Jeremi Kale), Gatdula, Pascua, Putulan, Turingan
   (Grades rows 23–31 + master Enrollments; Sections Enrolled = 30). The other
   21 (incl. Villacentino, 24-050265) were already enrolled; nobody removed.
+- **2026-12-10 16:45** — Data only: EE124 BSEE 2-B matched to the owner's new
+  official roster (16): enrolled Tadena (25-050459; removed 2026-12-07);
+  the other 15 already enrolled; Sections Enrolled = 16.
