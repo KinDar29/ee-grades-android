@@ -1209,3 +1209,15 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   LessonItems F44–F84 (lecture rows); the 23:05 files are in Drive's trash,
   the Dec 5 files are still kept. Unit self-assessment statements
   (UnitOutcomes) unchanged.
+- **2026-12-10 23:45** — Data only: the same 21 topic DLOs everywhere (owner:
+  "these are DLOs, not COs"; the 5 COs are unchanged). **Syllabus** (Rev 2
+  template, Units II–VII DLO cells only; rebuilt with the Dec 7 builder, 12
+  pages): new Drive files in the EE124 folder — .pdf
+  `153vWyWDghA3Q8n7No9P8TNV5BFXW1q5U` (Materials rows 29–30 now point to it),
+  .docx `18i0NemXPUG4T0vWtjlvUssjAYwBFR6ga`; the Dec 7 files are kept.
+  **Unit self-assessment**: UnitOutcomes rows 6–26 = one "I can …" statement
+  per topic (Units II–VII: 5/3/4/4/2/3), each with its topic's exercises as
+  Practice; rows 27–29 cleared. No student had rated Units II–VII yet, so no
+  ratings changed meaning. The three EE124 assessment workbooks' Survey
+  Items (rows 24–44) match. Unit I unchanged.
+
