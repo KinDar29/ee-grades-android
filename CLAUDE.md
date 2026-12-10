@@ -308,7 +308,9 @@ change log at the bottom for every change you ship.
   `admin.preview.learn.item`). The page (`renderLearnItem`) shows it in an
   iframe `srcdoc` with `sandbox="allow-scripts allow-popups"` (no
   same-origin: it can't touch the portal page or the token) plus a height
-  script (`LEARN_FRAME_SIZER` → postMessage `eeLearnHeight`); ⛶ Full screen.
+  script (`LEARN_FRAME_SIZER` → postMessage `eeLearnHeight`; measures a 0-px
+  sentinel at the end of <body>, never documentElement.scrollHeight, which is
+  never smaller than the frame and made it grow 4 px a second); ⛶ Full screen.
   Type **VIDEO**: File ID = a YouTube video ID; the topic page shows a
   "🎬 Video lectures" card first (thumbnail from i.ytimg.com, the
   youtube-nocookie player only after a click, `learnVideoHtml` /

@@ -1497,8 +1497,14 @@ var LEARN_PASS_REPORTER = '<script>(function(){var shown=false,sent=false;' +
   'function watch(){var sc=document.getElementById("score");if(!sc)return;new MutationObserver(function(){' +
   'if(!shown&&!sent&&/All \\d+ correct/.test(sc.textContent)){sent=true;parent.postMessage({eeLearnPass:1},"*");}}).observe(sc,{childList:true,subtree:true,characterData:true});}' +
   'if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){note();watch();});else{note();watch();}})();<\/script>';
-var LEARN_FRAME_SIZER = '<script>(function(){var l=0;function s(){var h=Math.ceil(document.documentElement.scrollHeight);' +
-  'if(h!==l){l=h;parent.postMessage({eeLearnHeight:h},"*");}}addEventListener("load",s);' +
+// Height of the page's CONTENT (bottom of the last element), not
+// documentElement.scrollHeight: that one is never smaller than the frame
+// itself, so frame = scrollHeight + 4 grew 4 px every second for ever.
+var LEARN_FRAME_SIZER = '<script>(function(){var l=0,z=null;function H(){var b=document.body;if(!b)return 0;' +
+  'if(!z){z=document.createElement("div");z.setAttribute("aria-hidden","true");z.style.cssText="clear:both;height:0;margin:0;padding:0;border:0";}' +
+  'if(b.lastElementChild!==z)b.appendChild(z);var bs=getComputedStyle(b);' +
+  'return Math.ceil(z.getBoundingClientRect().top+(window.scrollY||0)+(parseFloat(bs.paddingBottom)||0)+(parseFloat(bs.borderBottomWidth)||0)+(parseFloat(bs.marginBottom)||0));}' +
+  'function s(){var h=H();if(h&&Math.abs(h-l)>1){l=h;parent.postMessage({eeLearnHeight:h},"*");}}addEventListener("load",s);' +
   'if(window.ResizeObserver)new ResizeObserver(s).observe(document.body||document.documentElement);setInterval(s,1000);s();})();<\/script>';
 window.addEventListener('message', function (e) {
   var f = document.getElementById('learnFrame');
@@ -1518,7 +1524,8 @@ window.addEventListener('message', function (e) {
     return;
   }
   if (!f || e.source !== f.contentWindow || !e.data || typeof e.data.eeLearnHeight !== 'number') return;
-  f.style.height = Math.max(200, Math.min(e.data.eeLearnHeight + 4, 60000)) + 'px';
+  var want = Math.max(200, Math.min(e.data.eeLearnHeight + 8, 60000));
+  if (Math.abs((parseFloat(f.style.height) || 0) - want) > 2) f.style.height = want + 'px';
 });
 function renderLearnItem(sectionId, unitNo, topicId, itemId) {
   loading('Opening…');
