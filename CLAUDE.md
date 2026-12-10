@@ -432,6 +432,16 @@ change log at the bottom for every change you ship.
   Order 90) with "Activity · Key terms" (crossword with definitions as clues,
   word hunt, definition matching; "All N correct" when all three are done).
   They are EXERCISE items because Activities are hidden.
+  **Givens are paragraphs** (owner, 2026-12-11: "just like my book"): every
+  lecture example and exercise states its data in a `<p class="given">`
+  sentence (and folds the "Find …" into it), never a table — keep it that way
+  in new pages. Rewritten by `paragraph_givens.py` (sources zip).
+  **U6A per unit** is conversion only (no fault calculation, owner): theory
+  + "Reading a single-line diagram" (IEC 60617 / ANSI-IEEE 315 symbol table,
+  widget `sldSym`), voltage zones and the per-unit impedance diagram
+  (`sldRead`, IEC/ANSI toggle), `puBase`; the interactive example and
+  Exercise 1 are a random G–T1–line–T2–load system (`window.SLD` in
+  `tools/lecture-kit/w_sld.js`: gen / solve / given / svg).
 - **Concept checks** (EE124, LessonItems `…-E2/E3` added 2026-12-07): built
   from `tools/concept-checks/` (engine + generators, no question text is
   secret: random numbers, regenerated each set). Rebuild with
@@ -1229,4 +1239,24 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   `1LB02vI6-V6OluWnIcSrJy2s0TOBwbGkP`), syllabus, UnitOutcomes row 22 and the
   workbooks' Survey Items row 40. The U6A lecture, its exercises and the
   Unit VI problem set still include fault calculations.
+- **2026-12-11 00:25** — Data only (live at once): **givens as paragraphs**
+  in every lecture example and exercise question, Units I–VII (owner: no
+  tables of loads/supply, "just like my book"); 21 Unit II–VII lectures,
+  5 Unit I lectures and 26 exercises re-uploaded (LessonItems F2:F11,
+  F44:F85). **U6A reworked**: three-phase fault removed (title "1. The
+  per-unit system"), new sections on actual ↔ per unit, reading a single-line
+  diagram with IEC and ANSI symbols, voltage zones, the per-unit impedance
+  diagram; 5 worked examples (actual→pu, pu→actual, zone bases, whole SLD,
+  change of base); Exercise 1 is now "Per-unit values from a single-line
+  diagram" (11 unknowns, IEC/ANSI toggle); Practical problems and the Unit VI
+  Key-terms activity updated (FAULT → ZONE). **Unit VI problem set** rebuilt
+  without fault items (50 sets × 50 items, 0 failed checks; zip,
+  answer-key.json and KEY.pdf replaced; not posted yet). Kit: `w_sld.js`,
+  `p.given` style. Checked in Chromium: all 21 lectures no script/KaTeX
+  errors or NaN; every page shows a paragraph and no given table over 12 new
+  problems; U6A exercise right answers → "All 11 correct" 25/25, keeper +
+  pass reporter on the new Practical problems. Unit VI supplementary (board)
+  problems still include ~7 fault items — not changed, owner to decide.
+  Portal fix still waiting for deployment: lesson frame growing 4 px/s
+  (commit "stop the lesson frame from growing forever").
 

@@ -14,7 +14,7 @@ def kit_parts():
     return css, js
 
 
-KIT_JS = ['core.js', 'w_poly.js', 'w_circ.js', 'w_ac.js', 'gens.js', 'w_more.js', 'edit.js']  # gens.js: private (Drive), see README
+KIT_JS = ['core.js', 'w_poly.js', 'w_circ.js', 'w_ac.js', 'gens.js', 'w_more.js', 'w_sld.js', 'edit.js']  # gens.js: private (Drive), see README
 
 
 def strip(s):

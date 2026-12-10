@@ -81,3 +81,8 @@
 .prac { border-left: 4px solid var(--accent); background: var(--soft); border-radius: 0 10px 10px 0; padding: 8px 14px; margin: 14px 0; }
 .prac h3 { margin: 2px 0 4px; font-size: 16px; }
 table.lp { font-size: 14px; } table.lp td, table.lp th { vertical-align: top; }
+  table.sld-sym { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 14px; }
+  table.sld-sym th, table.sld-sym td { border: 1px solid var(--line, #ccd); padding: 4px 8px; vertical-align: middle; text-align: left; }
+  table.sld-sym td:nth-child(2), table.sld-sym td:nth-child(3) { text-align: center; width: 92px; }
+  .sld-fig { margin: 8px 0; }
+  p.given { margin: 8px 0 12px; line-height: 1.7; }
