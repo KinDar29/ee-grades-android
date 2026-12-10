@@ -414,7 +414,8 @@ change log at the bottom for every change you ship.
   not report progress (no JS bridge) — app-only students can't complete a
   unit until the app is updated.
 - **More practice in Units II–VII** (2026-12-10, owner's request): every
-  lecture has measurable Bloom's-verb "Desired learning outcomes", a "Think it
+  lecture has ONE measurable Bloom's-verb "Desired learning outcome"
+  (owner, 2026-12-10: one per topic), a "Think it
   through" section (predict-first questions, widget `quiz`), "More examples —
   the same idea from different angles" (widget `wex`: a worked example solved
   two ways, 🎲 new numbers) and an "🛠 In practice" box; U5A also has "Phase
@@ -1201,4 +1202,10 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   correct" (pass message fires) and 5%/5° off → rejected; keeper reload keeps
   the problem and typed answer; every Key-terms page solved 5×. Unit progress
   % drops for students who had finished a unit (more items count).
-
+- **2026-12-10 23:40** — Data only (live at once): Units II–VII lecture pages
+  now show **one desired learning outcome per topic** (owner: the 3–4 per
+  topic were too many). Only the goals block changed (checked: every page is
+  otherwise byte-identical). New Drive files "… (Dec 2026, v2).html" in
+  LessonItems F44–F84 (lecture rows); the 23:05 files are in Drive's trash,
+  the Dec 5 files are still kept. Unit self-assessment statements
+  (UnitOutcomes) unchanged.
