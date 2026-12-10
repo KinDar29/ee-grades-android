@@ -413,6 +413,22 @@ change log at the bottom for every change you ship.
   workbook (owner's choice: replaces the Google Form survey). App 1.3.x does
   not report progress (no JS bridge) — app-only students can't complete a
   unit until the app is updated.
+- **More practice in Units II–VII** (2026-12-10, owner's request): every
+  lecture has measurable Bloom's-verb "Desired learning outcomes", a "Think it
+  through" section (predict-first questions, widget `quiz`), "More examples —
+  the same idea from different angles" (widget `wex`: a worked example solved
+  two ways, 🎲 new numbers) and an "🛠 In practice" box; U5A also has "Phase
+  and line values — the whole picture" (table + widget `lpAll`: Y voltages /
+  Δ currents, R-Y-B / R-B-Y, θ slider, 120°/30°/θ/30°±θ arcs labelled).
+  Kit: `tools/lecture-kit/w_more.js` (+ CSS); the generators (`gens.js` = G.WEX,
+  G.PX, G.QUIZ) and the lecture text are private: Drive Lectures → "EE124
+  learning-space sources … .zip". Each topic has "Exercise N · Practical
+  problems" (3–5 kinds of real-world problem, random each New; same
+  `#score/#btnCheck/#btnShow/#btnNew` contract, so the keeper and pass
+  reporter work) and each unit a topic "★ Key Terms" (Lessons `…-U{n}-KT`,
+  Order 90) with "Activity · Key terms" (crossword with definitions as clues,
+  word hunt, definition matching; "All N correct" when all three are done).
+  They are EXERCISE items because Activities are hidden.
 - **Concept checks** (EE124, LessonItems `…-E2/E3` added 2026-12-07): built
   from `tools/concept-checks/` (engine + generators, no question text is
   secret: random numbers, regenerated each set). Rebuild with
@@ -1173,3 +1189,16 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
 - **2026-12-10 16:45** — Data only: EE124 BSEE 2-B matched to the owner's new
   official roster (16): enrolled Tadena (25-050459; removed 2026-12-07);
   the other 15 already enrolled; Sections Enrolled = 16.
+- **2026-12-10 23:05** — Data only (live at once): **Units II–VII learning
+  space expanded** (see "More practice in Units II–VII"). 21 lecture pages
+  rebuilt as new Drive files (LessonItems F44–F84 now point to them; the Dec 5
+  files are kept for rollback), 21 "Practical problems" exercises and 6 "Key
+  terms" activities (LessonItems rows 96–122), 6 Lessons rows (★ Key Terms,
+  rows 41–46), UnitOutcomes D6:F29 rephrased with Bloom's verbs and linked to
+  the new exercises. Tested in Chromium with a local KaTeX: all 21 pages, every
+  worked example regenerated 15× per method — no script or KaTeX errors, no
+  NaN; every practical exercise 25 random problems × right answers → "All N
+  correct" (pass message fires) and 5%/5° off → rejected; keeper reload keeps
+  the problem and typed answer; every Key-terms page solved 5×. Unit progress
+  % drops for students who had finished a unit (more items count).
+
