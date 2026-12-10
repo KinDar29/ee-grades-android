@@ -1165,3 +1165,8 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   rectangular all ✓, 3%/3° off all ✗ except dB answers, which have a ±0.1 dB
   band), save/late/lock/grade flow with stubs, UI in Chromium with mocks.
 
+- **2026-12-10 16:40** — Data only: EE124 BSEE 2-A matched to the owner's new
+  official roster (30): enrolled Agcaoili Z. (25-050366), Benzon, Calizo,
+  Darisan, Fernandez (Jeremi Kale), Gatdula, Pascua, Putulan, Turingan
+  (Grades rows 23–31 + master Enrollments; Sections Enrolled = 30). The other
+  21 (incl. Villacentino, 24-050265) were already enrolled; nobody removed.
