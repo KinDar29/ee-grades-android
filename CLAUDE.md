@@ -1213,11 +1213,18 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   "these are DLOs, not COs"; the 5 COs are unchanged). **Syllabus** (Rev 2
   template, Units II–VII DLO cells only; rebuilt with the Dec 7 builder, 12
   pages): new Drive files in the EE124 folder — .pdf
-  `153vWyWDghA3Q8n7No9P8TNV5BFXW1q5U` (Materials rows 29–30 now point to it),
-  .docx `18i0NemXPUG4T0vWtjlvUssjAYwBFR6ga`; the Dec 7 files are kept.
+  `1FJ1f6-3_aGLPfVAP-qBPzifdK1rZhOYd` (Materials rows 29–30 now point to it),
+  .docx `11dED6p9n6SehH_qgsd6FSXaqQVh6bl__`; the Dec 7 files are kept.
   **Unit self-assessment**: UnitOutcomes rows 6–26 = one "I can …" statement
   per topic (Units II–VII: 5/3/4/4/2/3), each with its topic's exercises as
   Practice; rows 27–29 cleared. No student had rated Units II–VII yet, so no
   ratings changed meaning. The three EE124 assessment workbooks' Survey
   Items (rows 24–44) match. Unit I unchanged.
+- **2026-12-10 23:50** — Data only: U6A DLO is per-unit conversion only
+  (owner: no three-phase fault): "Convert voltages, currents, impedances and
+  power between actual and per-unit values, given the base values or a
+  single-line diagram." Lecture page (LessonItems F76
+  `1LB02vI6-V6OluWnIcSrJy2s0TOBwbGkP`), syllabus, UnitOutcomes row 22 and the
+  workbooks' Survey Items row 40. The U6A lecture, its exercises and the
+  Unit VI problem set still include fault calculations.
 
