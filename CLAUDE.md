@@ -1259,4 +1259,11 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   problems still include ~7 fault items — not changed, owner to decide.
   Portal fix still waiting for deployment: lesson frame growing 4 px/s
   (commit "stop the lesson frame from growing forever").
+- **2026-12-11 11:45** — Portal deployment **version 51 is live** (the
+  2026-12-09 10:30 entry's typed answers + automatic grading, plus the lesson
+  frame fix: learning-space pages no longer grow 4 px a second). Deployed in
+  the editor from the pinned psauto commit (raw GitHub → Monaco models; new
+  file AutoGrade); the editor had matched main before; afterwards a Drive
+  export of the project matched the repo in all 28 files; /exec sign-in page
+  checked.
 
