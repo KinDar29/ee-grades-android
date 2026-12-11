@@ -198,6 +198,28 @@ change log at the bottom for every change you ship.
   latest Submissions row's `Raw Score`, so reopening shows the typed score
   and re-saving never deducts twice. Scores typed straight into the
   gradebook are NOT deducted. Students see the rule and their minutes late.
+- `AutoGrade.js` — **typed final answers, graded automatically** (owner's
+  choice 2026-12-09: handwriting can't be read reliably, so students type each
+  final answer in the portal and upload the solution PDF as proof of work). A
+  problem set has an answer key when its set folder holds `answer-key.json`
+  (Assignments `Answer Key` = its file ID, picked up when the folder link is
+  pasted; Problem Set 1 rows set by hand). Key = per set, items in order, each
+  item = fields `{l, u, k: num|ang|cx|pf|ch, v, at?, s?, o?}`; an item counts
+  only when every field is right (no partial credit): num within 1% (or `at`),
+  ang ±1°, cx magnitude 1% + angle 1° (polar `12.5<-36.87` or `10-j7.5`), pf
+  1% + lagging/leading (any sense ≥ 0.995), ch equal. Points = 100 ÷ items.
+  Students: "✎ Type my answers" (`openAnswerForm`, draft in localStorage
+  `ee.ans.<id>.<asg>`, unreadable entries shown red) → `student.answers` (labels
+  only, never values) / `student.answers.save` (appends to master tab
+  `Answers`, no lock, latest row counts; refused once graded). Grading
+  (`gradeTypedAnswers_`): automatically when the admin opens the problem set's
+  submissions after the due time (new rows only), or "✓ Grade typed answers"
+  (again = everyone, replaces hand-typed scores of those students); late
+  deduction from the later of answers and PDF; students without typed answers
+  untouched; after grading the student sees ✓/✗ per item. Admin "Answers"
+  shows typed vs key. Generators + README ("EE124 problem-set banks …zip",
+  root → Problem Sets (per student)) rebuild any unit with `--seed N` for a
+  new semester (seed 0 = Dec 2026 sets); question text stays out of this repo.
 - `Exams.js` — **Exams**: question bank = one Google Sheet per subject (root →
   "Question Banks", tab "Questions": ID, Unit, CO, Level, Question, A–D,
   Answer, Image; blank IDs filled on check; tab `QuestionBanks` maps subject →
@@ -286,7 +308,9 @@ change log at the bottom for every change you ship.
   `admin.preview.learn.item`). The page (`renderLearnItem`) shows it in an
   iframe `srcdoc` with `sandbox="allow-scripts allow-popups"` (no
   same-origin: it can't touch the portal page or the token) plus a height
-  script (`LEARN_FRAME_SIZER` → postMessage `eeLearnHeight`); ⛶ Full screen.
+  script (`LEARN_FRAME_SIZER` → postMessage `eeLearnHeight`; measures a 0-px
+  sentinel at the end of <body>, never documentElement.scrollHeight, which is
+  never smaller than the frame and made it grow 4 px a second); ⛶ Full screen.
   Type **VIDEO**: File ID = a YouTube video ID; the topic page shows a
   "🎬 Video lectures" card first (thumbnail from i.ytimg.com, the
   youtube-nocookie player only after a click, `learnVideoHtml` /
@@ -391,6 +415,33 @@ change log at the bottom for every change you ship.
   workbook (owner's choice: replaces the Google Form survey). App 1.3.x does
   not report progress (no JS bridge) — app-only students can't complete a
   unit until the app is updated.
+- **More practice in Units II–VII** (2026-12-10, owner's request): every
+  lecture has ONE measurable Bloom's-verb "Desired learning outcome"
+  (owner, 2026-12-10: one per topic), a "Think it
+  through" section (predict-first questions, widget `quiz`), "More examples —
+  the same idea from different angles" (widget `wex`: a worked example solved
+  two ways, 🎲 new numbers) and an "🛠 In practice" box; U5A also has "Phase
+  and line values — the whole picture" (table + widget `lpAll`: Y voltages /
+  Δ currents, R-Y-B / R-B-Y, θ slider, 120°/30°/θ/30°±θ arcs labelled).
+  Kit: `tools/lecture-kit/w_more.js` (+ CSS); the generators (`gens.js` = G.WEX,
+  G.PX, G.QUIZ) and the lecture text are private: Drive Lectures → "EE124
+  learning-space sources … .zip". Each topic has "Exercise N · Practical
+  problems" (3–5 kinds of real-world problem, random each New; same
+  `#score/#btnCheck/#btnShow/#btnNew` contract, so the keeper and pass
+  reporter work) and each unit a topic "★ Key Terms" (Lessons `…-U{n}-KT`,
+  Order 90) with "Activity · Key terms" (crossword with definitions as clues,
+  word hunt, definition matching; "All N correct" when all three are done).
+  They are EXERCISE items because Activities are hidden.
+  **Givens are paragraphs** (owner, 2026-12-11: "just like my book"): every
+  lecture example and exercise states its data in a `<p class="given">`
+  sentence (and folds the "Find …" into it), never a table — keep it that way
+  in new pages. Rewritten by `paragraph_givens.py` (sources zip).
+  **U6A per unit** is conversion only (no fault calculation, owner): theory
+  + "Reading a single-line diagram" (IEC 60617 / ANSI-IEEE 315 symbol table,
+  widget `sldSym`), voltage zones and the per-unit impedance diagram
+  (`sldRead`, IEC/ANSI toggle), `puBase`; the interactive example and
+  Exercise 1 are a random G–T1–line–T2–load system (`window.SLD` in
+  `tools/lecture-kit/w_sld.js`: gen / solve / given / svg).
 - **Concept checks** (EE124, LessonItems `…-E2/E3` added 2026-12-07): built
   from `tools/concept-checks/` (engine + generators, no question text is
   secret: random numbers, regenerated each set). Rebuild with
@@ -1123,4 +1174,96 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   (instructor only, 2026-12-09).pdf" beside them. The Dec 4–5 set folders
   are superseded (not deleted). Not posted yet: due dates not given.
   Generators kept out of this repo (problem text stays private).
+- **2026-12-09 10:30** — Portal deployment version 51: **typed final answers
+  + automatic grading** for problem sets (`AutoGrade.js`, see its note; owner:
+  type answers + PDF, 50 items × 2 points for Units II–VII, no partial credit,
+  within 1%, Unit I stays 10 × 10). Data: Units II–VII rebuilt as **50 items
+  per set** with a boxed solution space per problem and an answer line per
+  item (8–9 pages a set), 0 failed second-method checks over 300 sets and 3
+  extra seeds; every one of 10 062 item values matched the earlier checked
+  answers. New Drive folders (root → Problem Sets (per student)), each with the
+  set zip + `answer-key.json`; keys (PDF) beside them: II
+  `150iqcsP4GguxwT7YTjl7rLOTfZgpv0hV`, III `1Gbl6S-6CYRgB1adKyd6Pwy_50jYzMg1h`,
+  IV `1TFWE7rFRUrY1yLCJGuoCRGnKsX-PJNA1`, V `1v2mw_7cnVUU6fw7lW0kezryWK6NJCktA`,
+  VI `1mSo9SgU5mdiMgSCMYeeHMgGCrfIsHAEV`, VII `1C5xa-umdjb5-_0fmqn1Cbg0s9oqjPsT4`.
+  The 08:50 10-item folders were trashed (never posted). Unit I: key
+  `1PL8XO-2OJnY0h0LqNug7jJcdlQiLV8ex` in its set folder, Assignments column
+  `Answer Key` added and set for both Problem Set 1 rows, instructions mention
+  typed answers. Bank zip `1xlBkLW1ESSsP_zGdR2SFRHZ4sEOnK7jd`. Tested: grader
+  in Node on all 15 500 items of the 7 keys (right answers typed polar and
+  rectangular all ✓, 3%/3° off all ✗ except dB answers, which have a ±0.1 dB
+  band), save/late/lock/grade flow with stubs, UI in Chromium with mocks.
+
+- **2026-12-10 16:40** — Data only: EE124 BSEE 2-A matched to the owner's new
+  official roster (30): enrolled Agcaoili Z. (25-050366), Benzon, Calizo,
+  Darisan, Fernandez (Jeremi Kale), Gatdula, Pascua, Putulan, Turingan
+  (Grades rows 23–31 + master Enrollments; Sections Enrolled = 30). The other
+  21 (incl. Villacentino, 24-050265) were already enrolled; nobody removed.
+- **2026-12-10 16:45** — Data only: EE124 BSEE 2-B matched to the owner's new
+  official roster (16): enrolled Tadena (25-050459; removed 2026-12-07);
+  the other 15 already enrolled; Sections Enrolled = 16.
+- **2026-12-10 23:05** — Data only (live at once): **Units II–VII learning
+  space expanded** (see "More practice in Units II–VII"). 21 lecture pages
+  rebuilt as new Drive files (LessonItems F44–F84 now point to them; the Dec 5
+  files are kept for rollback), 21 "Practical problems" exercises and 6 "Key
+  terms" activities (LessonItems rows 96–122), 6 Lessons rows (★ Key Terms,
+  rows 41–46), UnitOutcomes D6:F29 rephrased with Bloom's verbs and linked to
+  the new exercises. Tested in Chromium with a local KaTeX: all 21 pages, every
+  worked example regenerated 15× per method — no script or KaTeX errors, no
+  NaN; every practical exercise 25 random problems × right answers → "All N
+  correct" (pass message fires) and 5%/5° off → rejected; keeper reload keeps
+  the problem and typed answer; every Key-terms page solved 5×. Unit progress
+  % drops for students who had finished a unit (more items count).
+- **2026-12-10 23:40** — Data only (live at once): Units II–VII lecture pages
+  now show **one desired learning outcome per topic** (owner: the 3–4 per
+  topic were too many). Only the goals block changed (checked: every page is
+  otherwise byte-identical). New Drive files "… (Dec 2026, v2).html" in
+  LessonItems F44–F84 (lecture rows); the 23:05 files are in Drive's trash,
+  the Dec 5 files are still kept. Unit self-assessment statements
+  (UnitOutcomes) unchanged.
+- **2026-12-10 23:45** — Data only: the same 21 topic DLOs everywhere (owner:
+  "these are DLOs, not COs"; the 5 COs are unchanged). **Syllabus** (Rev 2
+  template, Units II–VII DLO cells only; rebuilt with the Dec 7 builder, 12
+  pages): new Drive files in the EE124 folder — .pdf
+  `1FJ1f6-3_aGLPfVAP-qBPzifdK1rZhOYd` (Materials rows 29–30 now point to it),
+  .docx `11dED6p9n6SehH_qgsd6FSXaqQVh6bl__`; the Dec 7 files are kept.
+  **Unit self-assessment**: UnitOutcomes rows 6–26 = one "I can …" statement
+  per topic (Units II–VII: 5/3/4/4/2/3), each with its topic's exercises as
+  Practice; rows 27–29 cleared. No student had rated Units II–VII yet, so no
+  ratings changed meaning. The three EE124 assessment workbooks' Survey
+  Items (rows 24–44) match. Unit I unchanged.
+- **2026-12-10 23:50** — Data only: U6A DLO is per-unit conversion only
+  (owner: no three-phase fault): "Convert voltages, currents, impedances and
+  power between actual and per-unit values, given the base values or a
+  single-line diagram." Lecture page (LessonItems F76
+  `1LB02vI6-V6OluWnIcSrJy2s0TOBwbGkP`), syllabus, UnitOutcomes row 22 and the
+  workbooks' Survey Items row 40. The U6A lecture, its exercises and the
+  Unit VI problem set still include fault calculations.
+- **2026-12-11 00:25** — Data only (live at once): **givens as paragraphs**
+  in every lecture example and exercise question, Units I–VII (owner: no
+  tables of loads/supply, "just like my book"); 21 Unit II–VII lectures,
+  5 Unit I lectures and 26 exercises re-uploaded (LessonItems F2:F11,
+  F44:F85). **U6A reworked**: three-phase fault removed (title "1. The
+  per-unit system"), new sections on actual ↔ per unit, reading a single-line
+  diagram with IEC and ANSI symbols, voltage zones, the per-unit impedance
+  diagram; 5 worked examples (actual→pu, pu→actual, zone bases, whole SLD,
+  change of base); Exercise 1 is now "Per-unit values from a single-line
+  diagram" (11 unknowns, IEC/ANSI toggle); Practical problems and the Unit VI
+  Key-terms activity updated (FAULT → ZONE). **Unit VI problem set** rebuilt
+  without fault items (50 sets × 50 items, 0 failed checks; zip,
+  answer-key.json and KEY.pdf replaced; not posted yet). Kit: `w_sld.js`,
+  `p.given` style. Checked in Chromium: all 21 lectures no script/KaTeX
+  errors or NaN; every page shows a paragraph and no given table over 12 new
+  problems; U6A exercise right answers → "All 11 correct" 25/25, keeper +
+  pass reporter on the new Practical problems. Unit VI supplementary (board)
+  problems still include ~7 fault items — not changed, owner to decide.
+  Portal fix still waiting for deployment: lesson frame growing 4 px/s
+  (commit "stop the lesson frame from growing forever").
+- **2026-12-11 11:45** — Portal deployment **version 51 is live** (the
+  2026-12-09 10:30 entry's typed answers + automatic grading, plus the lesson
+  frame fix: learning-space pages no longer grow 4 px a second). Deployed in
+  the editor from the pinned psauto commit (raw GitHub → Monaco models; new
+  file AutoGrade); the editor had matched main before; afterwards a Drive
+  export of the project matched the repo in all 28 files; /exec sign-in page
+  checked.
 

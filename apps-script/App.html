@@ -1497,8 +1497,14 @@ var LEARN_PASS_REPORTER = '<script>(function(){var shown=false,sent=false;' +
   'function watch(){var sc=document.getElementById("score");if(!sc)return;new MutationObserver(function(){' +
   'if(!shown&&!sent&&/All \\d+ correct/.test(sc.textContent)){sent=true;parent.postMessage({eeLearnPass:1},"*");}}).observe(sc,{childList:true,subtree:true,characterData:true});}' +
   'if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){note();watch();});else{note();watch();}})();<\/script>';
-var LEARN_FRAME_SIZER = '<script>(function(){var l=0;function s(){var h=Math.ceil(document.documentElement.scrollHeight);' +
-  'if(h!==l){l=h;parent.postMessage({eeLearnHeight:h},"*");}}addEventListener("load",s);' +
+// Height of the page's CONTENT (bottom of the last element), not
+// documentElement.scrollHeight: that one is never smaller than the frame
+// itself, so frame = scrollHeight + 4 grew 4 px every second for ever.
+var LEARN_FRAME_SIZER = '<script>(function(){var l=0,z=null;function H(){var b=document.body;if(!b)return 0;' +
+  'if(!z){z=document.createElement("div");z.setAttribute("aria-hidden","true");z.style.cssText="clear:both;height:0;margin:0;padding:0;border:0";}' +
+  'if(b.lastElementChild!==z)b.appendChild(z);var bs=getComputedStyle(b);' +
+  'return Math.ceil(z.getBoundingClientRect().top+(window.scrollY||0)+(parseFloat(bs.paddingBottom)||0)+(parseFloat(bs.borderBottomWidth)||0)+(parseFloat(bs.marginBottom)||0));}' +
+  'function s(){var h=H();if(h&&Math.abs(h-l)>1){l=h;parent.postMessage({eeLearnHeight:h},"*");}}addEventListener("load",s);' +
   'if(window.ResizeObserver)new ResizeObserver(s).observe(document.body||document.documentElement);setInterval(s,1000);s();})();<\/script>';
 window.addEventListener('message', function (e) {
   var f = document.getElementById('learnFrame');
@@ -1518,7 +1524,8 @@ window.addEventListener('message', function (e) {
     return;
   }
   if (!f || e.source !== f.contentWindow || !e.data || typeof e.data.eeLearnHeight !== 'number') return;
-  f.style.height = Math.max(200, Math.min(e.data.eeLearnHeight + 4, 60000)) + 'px';
+  var want = Math.max(200, Math.min(e.data.eeLearnHeight + 8, 60000));
+  if (Math.abs((parseFloat(f.style.height) || 0) - want) > 2) f.style.height = want + 'px';
 });
 function renderLearnItem(sectionId, unitNo, topicId, itemId) {
   loading('Opening…');
@@ -2614,13 +2621,150 @@ function assignmentsCard(sectionId, list) {
         (a.instructions ? '<div class="small" style="margin-top:4px;white-space:pre-wrap">' + esc(a.instructions) + '</div>' : '') +
         (sub ? '<div class="tiny muted" style="margin-top:4px">Your file: ' + esc(sub.fileName) + ' · ' + fileSize(sub.size) +
           ' · received ' + esc(sub.submittedAt) + (sub.fileDeleted ? ' · removed after grading' : '') + '</div>' : '') +
+        (a.typed ? '<div class="tiny" style="margin-top:3px">' + typedAnswerStatus(a) + '</div>' : '') +
         '</div><div class="file-acts">' +
         (a.sets ? '<button class="btn sm" data-my-set="' + esc(a.id) + '" data-section="' + esc(sectionId) + '">' + (a.mySet ? 'My problem set (Set ' + a.mySet + ')' : 'Get my problem set') + '</button>'
           : a.materialId ? '<button class="btn sm" data-view-file="' + esc(a.materialId) + '" data-section="' + esc(sectionId) + '">View problem set</button>' : '') +
         (sub && !sub.fileDeleted ? '<button class="btn sm" data-my-sub="' + esc(a.id) + '">My file</button>' : '') +
-        (a.canSubmit ? '<button class="btn sm primary" data-upload="' + esc(a.id) + '">' + (sub ? 'Replace my answer' : '⬆ Upload my answer (PDF)') + '</button>' : '') +
+        (a.typed && (a.canSubmit || (a.answers && a.answers.graded)) ? '<button class="btn sm' + (a.answers && a.answers.graded ? '' : ' primary') + '" data-answers="' + esc(a.id) + '">' +
+          (a.answers && a.answers.graded ? 'My graded answers' : '✎ Type my answers') + '</button>' : '') +
+        (a.canSubmit ? '<button class="btn sm primary" data-upload="' + esc(a.id) + '">' + (sub ? (a.typed ? 'Replace my solution' : 'Replace my answer') : (a.typed ? '⬆ Upload my solution (PDF)' : '⬆ Upload my answer (PDF)')) + '</button>' : '') +
         '</div></div>';
     }).join('') + '</div><p class="tiny faint" style="margin:8px 6px 0">Upload your answers as one PDF per problem set, up to 10 MB. Scan your work to PDF first. You can replace it until the due time.</p></div></div>';
+}
+
+/** One line on the student card about the typed final answers. */
+function typedAnswerStatus(a) {
+  var t = a.answers;
+  if (!t) return '<span class="muted">Final answers: not typed yet — press “Type my answers”.</span>';
+  if (t.graded) return '<b>Final answers graded:</b> ' + t.correct + ' right';
+  return '✓ Final answers saved (' + t.filled + ' typed) on ' + esc(t.savedAt) + (t.late ? ' <span class="badge gold">late</span>' : '') +
+    ' · you can change them until they are graded';
+}
+
+/** A key label (our own text, may hold <sub>/<sup>) made safe. */
+function ansLabel(l) {
+  return esc(l).replace(/&lt;(\/?)(sub|sup)&gt;/g, '<$1$2>');
+}
+
+/** Same reading as the server: does the typed text look like a number / phasor? */
+function ansReadable(kind, v) {
+  var t = String(v || '').replace(/[\u2212\u2013\u2014]/g, '-').replace(/\s+/g, '').replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
+    .replace(/[°º]|deg/gi, '').replace(/[x×*]10\^?\(?([+-]?\d+)\)?/gi, 'e$1');
+  if (!t) return true;
+  var n = '(?:\\d+\\.?\\d*|\\.\\d+)(?:e[+-]?\\d+)?';
+  if (kind === 'cx') {
+    var p = t.replace(/[ΩVAWS]+$/, '').split(/∠|<|@|\/_|cis/i);
+    if (p.length === 2) return new RegExp('^[+-]?' + n).test(p[0]) && new RegExp('^[+-]?' + n).test(p[1]);
+    return new RegExp('^([+-]?' + n + ')?(?:([+-])?[ji](' + n + ')?|([+-]' + n + ')?[ji])?$', 'i').test(t.replace(/[ΩVAWS]+$/, ''));
+  }
+  return new RegExp('^[+-]?' + n, 'i').test(t);
+}
+
+/** The typed-answers window for a problem set (student). */
+function openAnswerForm(sectionId, asgId) {
+  var M = openModal({ title: 'Final answers', wide: true, body: '<div class="loading"><span class="spinner"></span> Loading your items…</div>', footer: null });
+  call('student.answers', { sectionId: sectionId, assignmentId: asgId }).then(function (f) {
+    var draftKey = 'ee.ans.' + ((S.profile && S.profile.id) || '') + '.' + asgId;
+    var draft = null;
+    try { draft = JSON.parse(localStorage.getItem(draftKey) || 'null'); } catch (e) { draft = null; }
+    var graded = f.saved && f.saved.graded;
+    var vals = (!graded && draft && draft.answers) ? draft.answers : (f.answers || []);
+    var marks = graded ? (f.saved.marks || []) : null;
+    var ro = !f.canSave;
+    var pts = Math.round(f.points * 100) / 100;
+    function fieldHtml(fd, i, j) {
+      var v = ((vals[i] || [])[j]) || '';
+      var id = 'ans_' + i + '_' + j, dis = ro ? ' disabled' : '';
+      if (fd.k === 'ch') {
+        return '<select class="ans-in" id="' + id + '"' + dis + '><option value="">—</option>' + fd.o.map(function (o) {
+          return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>';
+      }
+      if (fd.k === 'pf') {
+        var num = v.replace(/\s*(lagging|leading|unity)\s*$/i, ''), sense = (v.match(/lagging|leading|unity/i) || [''])[0].toLowerCase();
+        return '<input class="ans-in" id="' + id + '" data-kind="num" inputmode="decimal" autocomplete="off" value="' + esc(num) + '"' + dis + '>' +
+          '<select class="ans-sense" id="' + id + 's"' + dis + '><option value="">lagging / leading?</option>' + ['lagging', 'leading', 'unity'].map(function (o) {
+            return '<option' + (o === sense ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select>';
+      }
+      return '<input class="ans-in" id="' + id + '" data-kind="' + (fd.k === 'cx' ? 'cx' : 'num') + '" autocomplete="off" ' +
+        (fd.k === 'cx' ? 'placeholder="12.5∠−36.87 or 10 − j7.5"' : 'inputmode="decimal"') + ' value="' + esc(v) + '"' + dis + '>' +
+        (fd.u ? '<span class="ans-u">' + esc(fd.u) + '</span>' : '');
+    }
+    var html = '<div class="small" style="margin-bottom:10px"><b>' + esc(f.title) + ' · Set ' + f.setNo + '</b> · due ' + esc(fmtWhen(f.dueAt)) +
+      ' · ' + f.items.length + ' items × ' + pts + ' points' +
+      '<div class="tiny muted" style="margin-top:4px">Type the final answer of every item exactly as on your paper. An item counts only when it is within 1% of the correct value' +
+      ' (angles within 1°). Phasors: magnitude∠angle — type &lt; for ∠, e.g. <code>12.5&lt;-36.87</code> — or rectangular, e.g. <code>10 - j7.5</code>.' +
+      ' Type numbers in the unit shown. You can change your answers until they are graded.</div></div>';
+    if (graded) html += '<div class="alert"><span class="ic">✓</span><div>Graded: <b>' + f.saved.correct + ' of ' + f.items.length + '</b> right' +
+      (f.saved.score !== null ? ' · ' + fmtPts(f.saved.score) + ' points recorded' : '') + '.</div></div>';
+    else if (ro) html += '<div class="alert"><span class="ic">!</span><div>The due time has passed, so answers can no longer be changed.</div></div>';
+    html += '<div class="ans-list">' + f.items.map(function (it, i) {
+      var mk = marks ? (marks[i] ? '<span class="ans-mark ok">✓</span>' : '<span class="ans-mark no">✗</span>') : '';
+      return '<div class="ans-item"><div class="ans-no">' + (i + 1) + '.' + mk + '</div><div class="ans-fields">' + it.map(function (fd, j) {
+        return '<label class="ans-field"><span class="ans-l">' + ansLabel(fd.l) + '</span><span class="ans-c">' + fieldHtml(fd, i, j) + '</span></label>';
+      }).join('') + '</div></div>';
+    }).join('') + '</div>';
+    M.root.querySelector('.body').innerHTML = html;
+    var foot = document.createElement('footer');
+    foot.innerHTML = '<span class="small muted" id="ansCount"></span><div class="spacer"></div><button class="btn" data-close="1">' + (ro ? 'Close' : 'Close without saving') + '</button>' +
+      (ro ? '' : '<button class="btn primary" id="ansSave">Save my answers</button>');
+    M.root.querySelector('.modal').appendChild(foot);
+    function collect() {
+      return f.items.map(function (it, i) {
+        return it.map(function (fd, j) {
+          var el = M.root.querySelector('#ans_' + i + '_' + j);
+          var v = el ? el.value.trim() : '';
+          if (fd.k === 'pf') { var sv = M.root.querySelector('#ans_' + i + '_' + j + 's').value; if (v && sv) v += ' ' + sv; }
+          return v;
+        });
+      });
+    }
+    function refresh() {
+      var a = collect(), n = 0, bad = 0;
+      a.forEach(function (row) { if (row.some(function (x) { return x; })) n++; });
+      $$('.ans-in[data-kind]', M.root).forEach(function (el) {
+        var okv = ansReadable(el.dataset.kind, el.value);
+        el.classList.toggle('bad', !okv);
+        if (!okv) bad++;
+      });
+      $('#ansCount', M.root).innerHTML = n + ' of ' + f.items.length + ' answered' + (bad ? ' · <span style="color:var(--danger,#c53030)">' + bad + ' can’t be read — check the red boxes</span>' : '');
+      return { answers: a, bad: bad, n: n };
+    }
+    refresh();
+    if (ro) return;
+    M.root.addEventListener('input', function () {
+      var r = refresh();
+      try { localStorage.setItem(draftKey, JSON.stringify({ answers: r.answers, at: Date.now() })); } catch (e) { /* no storage */ }
+    });
+    M.root.addEventListener('change', function () {
+      var r = refresh();
+      try { localStorage.setItem(draftKey, JSON.stringify({ answers: r.answers, at: Date.now() })); } catch (e) { /* no storage */ }
+    });
+    $('#ansSave', M.root).addEventListener('click', function () {
+      var btn = this, r = refresh();
+      function go() {
+        busy(btn, true, 'Saving…');
+        callRetry('student.answers.save', { sectionId: sectionId, assignmentId: asgId, answers: r.answers }).then(function (res) {
+          busy(btn, false);
+          try { localStorage.removeItem(draftKey); } catch (e) { /* none */ }
+          M.close();
+          openModal({
+            title: 'Answers saved ✓',
+            body: '<p style="margin:0 0 8px">' + res.filled + ' of ' + res.items + ' items saved on ' + esc(res.savedAt) + '.</p>' +
+              '<p class="small muted" style="margin:0">' + (res.late ? 'This is after the due time, so it is marked late' +
+                (res.deduction ? ' (' + res.minutesLate + ' min: −' + fmtPts(res.deduction) + ' points)' : '') + '. ' : '') +
+              'You can change them until they are graded. Remember to upload your solution PDF too.</p>',
+            footer: '<div class="spacer"></div><button class="btn primary" data-close="1">OK</button>'
+          });
+          renderStudentClass(sectionId);
+        }).catch(function (err) { busy(btn, false); toast(err.message, 'error'); });
+      }
+      if (r.bad) { toast('Some answers can’t be read as numbers — fix the red boxes first.', 'error'); return; }
+      if (r.n < f.items.length) {
+        confirmDialog('Save with blank items?', (f.items.length - r.n) + ' item(s) are still blank. Blank items count as wrong if they are still blank when graded. Save anyway?', 'Save').then(function (ok) { if (ok) go(); });
+      } else go();
+    });
+  }).catch(function (err) { M.close(); toast(err.message, 'error'); });
 }
 
 /** What a student is told about a re-exam's credit. */
@@ -2657,6 +2801,9 @@ function examsCard(sectionId, list) {
 
 /** Wires the assignment and exam buttons on the student class page. */
 function bindStudentLms(sectionId) {
+  $$('[data-answers]').forEach(function (b) {
+    b.addEventListener('click', function () { openAnswerForm(sectionId, this.dataset.answers); });
+  });
   $$('[data-my-sub]').forEach(function (b) {
     b.addEventListener('click', function () {
       var btn = this;
@@ -3458,7 +3605,7 @@ function manageAssignments(section) {
       '<span class="hint">An uploaded PDF is also added to Materials (type Problem set), for every section you give this to.</span></div>' +
       '<div class="field"><label>A different set for each student <span class="faint">(optional)</span></label>' +
       '<input type="text" id="aSets" placeholder="Link of a Drive folder with Set-01.pdf, Set-02.pdf, …">' +
-      '<span class="hint">Each student gets one of the PDFs in that folder (in name order), kept for good; the Submissions list shows who has which set.</span></div>' +
+      '<span class="hint">Each student gets one of the PDFs in that folder (in name order), kept for good; the Submissions list shows who has which set. If the folder also holds <b>answer-key.json</b>, students type their final answers and they are graded automatically.</span></div>' +
       '<label class="check"><input type="checkbox" id="aLate"> Accept late submissions (marked late)</label>' +
       '<div class="field" style="max-width:340px"><label>Late penalty <span class="faint">(points per minute late; blank = none)</span></label>' +
       '<input type="number" id="aPen" min="0" step="any" placeholder="e.g. 0.5"><span class="hint">Every started minute after the due time counts. Taken off when you grade here.</span></div>' +
@@ -3469,7 +3616,7 @@ function manageAssignments(section) {
       var c = a.counts;
       return '<div class="file-row"><div class="file-txt"><b>' + esc(a.title) + '</b> ' +
         (a.open ? '' : '<span class="badge grey">Hidden</span> ') + (a.allowLate ? '<span class="badge">late OK' + (a.latePenalty ? ' · −' + fmtPts(a.latePenalty) + '/min' : '') + '</span>' : '') +
-        (a.sets && a.sets.length ? ' <span class="badge">' + a.sets.length + ' sets</span>' : '') +
+        (a.sets && a.sets.length ? ' <span class="badge">' + a.sets.length + ' sets</span>' : '') + (a.answerKey ? ' <span class="badge green">auto-graded</span>' : '') +
         '<div class="tiny muted">Due ' + esc(fmtWhen(a.dueAt)) + ' · column “' + esc(a.columnName) + '”</div>' +
         '<div class="small" style="margin-top:3px">' + c.submitted + ' / ' + c.students + ' submitted' + (c.late ? ' (' + c.late + ' late)' : '') +
         ' · ' + c.graded + ' graded · ' + c.files + ' file' + (c.files === 1 ? '' : 's') + ' stored (' + fileSize(c.bytes || 0) + ')</div></div>' +
@@ -3526,7 +3673,7 @@ function manageAssignments(section) {
       '<div class="field"><label>Problem set</label><select id="eMat"><option value="">None</option>' + data.materials.map(function (m) {
         return '<option value="' + esc(m.id) + '"' + (m.id === a.materialId ? ' selected' : '') + '>' + esc(m.title) + '</option>';
       }).join('') + '</select></div>' +
-      '<div class="field"><label>Per-student sets <span class="faint">(' + (a.sets && a.sets.length ? a.sets.length + ' now' : 'none') + ')</span></label>' +
+      '<div class="field"><label>Per-student sets <span class="faint">(' + (a.sets && a.sets.length ? a.sets.length + ' now' : 'none') + (a.answerKey ? ' · typed answers on' : '') + ')</span></label>' +
       '<input type="text" id="eSets" placeholder="Drive folder link — leave blank to keep the current sets"></div>' +
       '<label class="check"><input type="checkbox" id="eLate"' + (a.allowLate ? ' checked' : '') + '> Accept late submissions</label>' +
       '<div class="field" style="max-width:340px"><label>Late penalty <span class="faint">(points per minute late)</span></label>' +
@@ -3557,10 +3704,13 @@ function manageAssignments(section) {
       '<div class="row wrap" style="margin:12px 0"><div><h3 style="margin:0">' + esc(a.title) + '</h3>' +
       '<div class="small muted">Due ' + esc(fmtWhen(a.dueAt)) + ' · scores go to “' + esc(s.columnName || '—') + '” (max ' + (s.max || '—') + ')' +
         (a.latePenalty ? ' · late: −' + fmtPts(a.latePenalty) + ' per minute — type the score <b>before</b> the deduction; the gradebook gets the score after it' : '') + '</div></div>' +
-      '<div class="spacer"></div><button class="btn sm primary" id="sGrade">✎ Grade side by side</button>' +
+      '<div class="spacer"></div>' + (s.hasKey ? '<button class="btn sm primary" id="sAuto">✓ Grade typed answers' + (s.ungraded ? ' (' + s.ungraded + ' new)' : '') + '</button>' : '') +
+      '<button class="btn sm' + (s.hasKey ? '' : ' primary') + '" id="sGrade">✎ Grade side by side</button>' +
       '<button class="btn sm" id="sDel">🗑 Delete graded files</button>' +
       '<button class="btn sm" id="sSave">Save scores</button></div>' +
-      '<div class="table-wrap"><table><thead><tr><th>Student</th><th>Submitted</th><th>File</th><th class="num" style="width:120px">Score</th></tr></thead><tbody>' +
+      (s.hasKey ? '<div class="alert" style="margin-bottom:10px"><span class="ic">✓</span><div class="small">Typed answers are graded automatically (all or nothing per item, within 1% / 1°): new answers are graded each time you open this list after the due time, or now with “Grade typed answers”. ' +
+        'The late deduction counts from the later of the answers and the PDF. Students with no typed answers are not touched. A score you type below is kept until the student’s answers are graded again.</div></div>' : '') +
+      '<div class="table-wrap"><table><thead><tr><th>Student</th><th>Submitted</th><th>File</th>' + (s.hasKey ? '<th>Typed answers</th>' : '') + '<th class="num" style="width:120px">Score</th></tr></thead><tbody>' +
       s.students.map(function (st) {
         var sub = st.submission;
         return '<tr><td>' + esc(st.name) + '<div class="tiny muted">' + esc(st.studentId) +
@@ -3569,6 +3719,8 @@ function manageAssignments(section) {
             (sub.deduction ? '<div class="tiny" style="color:var(--warn,#b7791f)">−' + fmtPts(sub.deduction) + ' points</div>' : '') : '<span class="muted">—</span>') + '</td>' +
           '<td>' + (sub ? (sub.fileDeleted ? '<span class="tiny muted">deleted after grading</span>'
             : '<button class="btn sm" data-sgrade="' + esc(st.studentId) + '">Grade</button> <button class="btn sm ghost" data-sview="' + esc(st.studentId) + '">View</button> <span class="tiny muted">' + fileSize(sub.size) + '</span>') : '') + '</td>' +
+          (s.hasKey ? '<td class="small">' + (st.answers ? (st.answers.graded ? '<b>' + st.answers.correct + '</b> right' : st.answers.filled + ' typed · <span class="badge grey">not graded</span>') +
+            (st.answers.late ? ' <span class="badge gold">late</span>' : '') + ' <button class="btn sm ghost" data-sans="' + esc(st.studentId) + '">Answers</button>' : '<span class="muted">—</span>') + '</td>' : '') +
           '<td class="num"><input type="number" min="0" step="any" data-score="' + esc(st.studentId) + '" value="' + typedScore(st) +
           '" data-was="' + typedScore(st) + '" style="width:90px;text-align:right">' +
           (sub && sub.deduction && st.score !== null ? '<div class="tiny muted">recorded ' + fmtPts(st.score) + '</div>' : '') + '</td></tr>';
@@ -3577,6 +3729,41 @@ function manageAssignments(section) {
     M.body.innerHTML = html;
     $('#aBack', M.body).addEventListener('click', function () { call('admin.assignments', { sectionId: section.id }).then(list); });
     $('#sGrade', M.body).addEventListener('click', function () { openGrader(section, s, '', drawSubs); });
+    if (s.autoGraded && s.autoGraded.graded) toast(s.autoGraded.graded + ' student(s) graded from their typed answers.');
+    if ($('#sAuto', M.body)) $('#sAuto', M.body).addEventListener('click', function () {
+      var again = !s.ungraded;
+      (again ? confirmDialog('Grade all typed answers again?', 'Everyone’s typed answers are graded again and their scores replace what is in the gradebook (including scores you typed by hand for them).', 'Grade again')
+        : Promise.resolve(true)).then(function (ok) {
+        if (!ok) return;
+        run('admin.answers.grade', { assignmentId: a.id, all: again }).then(function (r) {
+          toast((r.autoGraded ? r.autoGraded.graded : 0) + ' student(s) graded.' + (r.autoGraded && r.autoGraded.problems.length ? ' ' + r.autoGraded.problems.join('; ') : ''));
+          drawSubs(r);
+        });
+      });
+    });
+    $$('[data-sans]', M.body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var btn = this, sid = btn.dataset.sans;
+        busy(btn, true, '…');
+        call('admin.answers.detail', { sectionId: section.id, assignmentId: a.id, studentId: sid }).then(function (d) {
+          busy(btn, false);
+          var right = d.items.filter(function (x) { return x.right; }).length;
+          openModal({
+            title: 'Typed answers · ' + sid + ' · Set ' + d.setNo, wide: true,
+            body: '<p class="small" style="margin:0 0 8px">' + right + ' of ' + d.items.length + ' right (' + fmtPts(right * d.points) + ' points before any late deduction) · saved ' + esc(d.saved.savedAt) + '</p>' +
+              '<div class="table-wrap"><table><thead><tr><th>#</th><th>Item</th><th>Typed</th><th>Key</th><th></th></tr></thead><tbody>' +
+              d.items.map(function (it, i) {
+                return it.fields.map(function (fd, j) {
+                  return '<tr><td>' + (j ? '' : (i + 1)) + '</td><td class="small">' + ansLabel(fd.l) + (fd.u ? ' <span class="muted">(' + esc(fd.u) + ')</span>' : '') + '</td>' +
+                    '<td>' + (fd.typed ? esc(fd.typed) : '<span class="muted">blank</span>') + '</td><td class="small">' + esc(fd.key) + '</td>' +
+                    '<td>' + (j ? '' : (it.right ? '<span class="ans-mark ok">✓</span>' : '<span class="ans-mark no">✗</span>')) + '</td></tr>';
+                }).join('');
+              }).join('') + '</tbody></table></div>',
+            footer: '<div class="spacer"></div><button class="btn" data-close="1">Close</button>'
+          });
+        }).catch(function (err) { busy(btn, false); toast(err.message, 'error'); });
+      });
+    });
     $$('[data-sgrade]', M.body).forEach(function (b) {
       b.addEventListener('click', function () { openGrader(section, s, this.dataset.sgrade, drawSubs); });
     });

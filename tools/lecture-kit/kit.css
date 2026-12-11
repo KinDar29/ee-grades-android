@@ -63,3 +63,26 @@
     border: 1px solid var(--line); background: var(--soft); color: var(--text); }
   .ee-texbox .pv { min-height: 40px; padding: 8px; overflow-x: auto; }
   .ee-texbox .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+/* more widgets */
+.wex .wex-body { padding: 10px 14px 12px; }
+.wex-given { margin: 4px 0 8px; }
+.wex-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.wex-tab, .wex-new, .qz-o { font: inherit; font-size: 13.5px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--soft); color: var(--text); cursor: pointer; text-align: left; }
+.wex-tab.on { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+.wex-steps { margin: 8px 0; padding-left: 22px; } .wex-steps li { margin: 6px 0; line-height: 1.65; }
+.wex-steps .katex-display { margin: 6px 0; overflow-x: auto; overflow-y: hidden; }
+.wex-ans { background: var(--accent-soft); border-radius: 8px; padding: 6px 10px; margin: 8px 0; }
+.wex-foot { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+.qz-opts { display: grid; gap: 6px; padding: 8px 14px; }
+.qz-o.ok { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.qz-o.no { border-color: var(--red); }
+.qz-why { padding: 0 14px 10px; font-size: 14.5px; }
+.qz-good { color: var(--accent); } .qz-bad { color: var(--red); }
+.prac { border-left: 4px solid var(--accent); background: var(--soft); border-radius: 0 10px 10px 0; padding: 8px 14px; margin: 14px 0; }
+.prac h3 { margin: 2px 0 4px; font-size: 16px; }
+table.lp { font-size: 14px; } table.lp td, table.lp th { vertical-align: top; }
+  table.sld-sym { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 14px; }
+  table.sld-sym th, table.sld-sym td { border: 1px solid var(--line, #ccd); padding: 4px 8px; vertical-align: middle; text-align: left; }
+  table.sld-sym td:nth-child(2), table.sld-sym td:nth-child(3) { text-align: center; width: 92px; }
+  .sld-fig { margin: 8px 0; }
+  p.given { margin: 8px 0 12px; line-height: 1.7; }

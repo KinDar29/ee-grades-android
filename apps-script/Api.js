@@ -120,6 +120,10 @@ function route_(action, p, token) {
       return studentSetFile_(requireSession_(token, 'student'), p);
     case 'student.submission':
       return getSubmissionFile_(requireSession_(token, 'student'), p.sectionId, p.assignmentId, '');
+    case 'student.answers':
+      return studentAnswerForm_(requireSession_(token, 'student'), p);
+    case 'student.answers.save':
+      return studentAnswerSave_(requireSession_(token, 'student'), p);
     case 'student.exam.start':
       return startExam_(requireSession_(token, 'student'), p);
     case 'student.exam.save':
@@ -217,8 +221,27 @@ function route_(action, p, token) {
       return updateAssignment_(requireSession_(token, 'admin'), p);
     case 'admin.assignment.remove':
       return removeAssignment_(requireSession_(token, 'admin'), p.sectionId, p.id);
-    case 'admin.submissions':
-      return adminSubmissions_(requireSession_(token, 'admin'), p.sectionId, p.assignmentId);
+    case 'admin.submissions': {
+      var subSess = requireSession_(token, 'admin');
+      var subAsg = assignmentById_(p.sectionId, p.assignmentId);
+      var subDue = dateTimeMs_(subAsg.dueAt), autoRes = null;
+      // past the due time, new typed answers are graded as soon as the list is opened
+      if (subAsg.answerKey && subAsg.assessmentId && subDue !== null && new Date().getTime() > subDue && ungradedAnswers_(subAsg)) {
+        autoRes = gradeTypedAnswers_(subSess, p.sectionId, p.assignmentId, true);
+      }
+      var subOut = adminSubmissions_(subSess, p.sectionId, p.assignmentId);
+      subOut.autoGraded = autoRes;
+      return subOut;
+    }
+    case 'admin.answers.grade': {
+      var gSess = requireSession_(token, 'admin');
+      var gRes = gradeTypedAnswers_(gSess, p.sectionId, p.assignmentId, !p.all);
+      var gOut = adminSubmissions_(gSess, p.sectionId, p.assignmentId);
+      gOut.autoGraded = gRes;
+      return gOut;
+    }
+    case 'admin.answers.detail':
+      return adminAnswerDetail_(requireSession_(token, 'admin'), p.sectionId, p.assignmentId, p.studentId);
     case 'admin.submissions.grade':
       return gradeSubmissions_(requireSession_(token, 'admin'), p);
     case 'admin.submissions.deleteGraded':
