@@ -1267,3 +1267,23 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   export of the project matched the repo in all 28 files; /exec sign-in page
   checked.
 
+- **2026-12-11 12:20** — Data only: **no fault content left in Unit VI**
+  (owner: "remove all fault"). Supplementary VI: the 9 fault / short-circuit
+  / open-conductor problems removed, 20 left (LessonItems E43:F43, new file
+  `1ZDtqjZQVgedfLd3xdFHBcQq8D4aLlkEv`); U6A/U6B lectures and exercises
+  re-uploaded without the unused fault code, U6B quiz option and U6B
+  "In practice" box reworded, SLD motor note reworded (LessonItems F76:F79 →
+  `1uk55jhePxHYySseYWZrs0DEXEEnkx7Z_`, `1D35IAcBlC7s3TT7sLQnp1VDxRcoRmvaU`,
+  `1zVuBDVTsbgc4jOnM4nrZo0cYpZoS-Vzx`, `1lCeS6RRgoGPqkPWjEe0bA8qfDdMY7KjI`;
+  old files trashed). Checked in Chromium: no script/KaTeX errors, U6A
+  Exercise 1 right answers → all correct 25/25. **EE124 Problem Sets 2–7
+  posted** in BSEE 2-A and 2-B (Assignments rows 5–16; temporary editor
+  function calling `createAssignment_`, removed; a Drive export afterwards
+  matched the repo in all 28 files). Due one week after each unit ends on
+  the syllabus calendar (week 1 = Mon 2026-12-07; holidays not considered,
+  owner calls them tentative): PS2 (Unit II) 2027-01-03 23:59, PS3 (III)
+  01-17, PS4 (IV) 02-07, PS5 (V) 03-14, PS6 (VI) 03-28, PS7 (VII) 04-11, all
+  23:59. Each: 50 per-student sets (zips unpacked), `answer-key.json` as
+  Answer Key, 50 typed items × 2 points, late accepted at −0.5 point per
+  minute, new gradebook column "Problem Set N" (max 100, weight 0), shown.
+  Problem Set 1 left at 2026-12-14 12:00.
