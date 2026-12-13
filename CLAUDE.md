@@ -1313,3 +1313,11 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   export afterwards matched the repo in all 28 files). Checked live: /exec
   loads; `ping` 2.2 s and `portal` 2.0–2.9 s — ~2 s is Apps Script's fixed
   cost per call (ping reads no sheet), so no request can go below that.
+- **2026-12-13 21:45** — Portal deployment version 53: problem-set **unit
+  gate** (see Submissions note; owner's choice: 100% progress + unit
+  self-assessment, PS1 included). Data: Assignments column P `Unit No`
+  (PS1–PS7 → 1–7, both sections); PS2–PS7 set Open = FALSE (owner: "don't
+  post all yet") — PS1 stays shown, now locked until Unit I is finished.
+  Tested: gate logic with stubs (partial, 100% without / with
+  self-assessment, unit without statements, no Unit No, preview), locked
+  card has no buttons; table-cache tests still 23/23.

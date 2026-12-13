@@ -216,6 +216,7 @@ function studentAnswerForm_(session, p) {
   if (!studentEnrolled_(sid, session.id)) throw new Error('You are not enrolled in this class.');
   var a = assignmentById_(sid, p.assignmentId);
   if (!a.open) throw new Error('This problem set is not available.');
+  requireAssignmentGate_(a, sid, session.id);
   if (!a.answerKey) throw new Error('This problem set does not take typed answers.');
   var setNo = a.sets.length ? ensureSetNo_(a, sid, session.id) : 1;
   var key = answerKeySet_(a.answerKey, setNo);
@@ -238,6 +239,7 @@ function studentAnswerSave_(session, p) {
   if (!studentEnrolled_(sid, session.id)) throw new Error('You are not enrolled in this class.');
   var a = assignmentById_(sid, p.assignmentId);
   if (!a.open) throw new Error('This problem set is closed.');
+  requireAssignmentGate_(a, sid, session.id);
   if (!a.answerKey) throw new Error('This problem set does not take typed answers.');
   var now = new Date().getTime(), dueMs = dateTimeMs_(a.dueAt);
   var late = dueMs !== null && now > dueMs;

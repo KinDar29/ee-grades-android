@@ -2621,12 +2621,13 @@ function assignmentsCard(sectionId, list) {
         (a.instructions ? '<div class="small" style="margin-top:4px;white-space:pre-wrap">' + esc(a.instructions) + '</div>' : '') +
         (sub ? '<div class="tiny muted" style="margin-top:4px">Your file: ' + esc(sub.fileName) + ' · ' + fileSize(sub.size) +
           ' · received ' + esc(sub.submittedAt) + (sub.fileDeleted ? ' · removed after grading' : '') + '</div>' : '') +
-        (a.typed ? '<div class="tiny" style="margin-top:3px">' + typedAnswerStatus(a) + '</div>' : '') +
+        (a.typed && !a.locked ? '<div class="tiny" style="margin-top:3px">' + typedAnswerStatus(a) + '</div>' : '') +
+        (a.locked ? '<div class="small" style="margin-top:6px;padding:6px 8px;border-radius:6px;background:var(--surface-2,rgba(127,127,127,.12))">' + esc(a.locked) + '</div>' : '') +
         '</div><div class="file-acts">' +
-        (a.sets ? '<button class="btn sm" data-my-set="' + esc(a.id) + '" data-section="' + esc(sectionId) + '">' + (a.mySet ? 'My problem set (Set ' + a.mySet + ')' : 'Get my problem set') + '</button>'
+        (a.locked ? '' : a.sets ? '<button class="btn sm" data-my-set="' + esc(a.id) + '" data-section="' + esc(sectionId) + '">' + (a.mySet ? 'My problem set (Set ' + a.mySet + ')' : 'Get my problem set') + '</button>'
           : a.materialId ? '<button class="btn sm" data-view-file="' + esc(a.materialId) + '" data-section="' + esc(sectionId) + '">View problem set</button>' : '') +
         (sub && !sub.fileDeleted ? '<button class="btn sm" data-my-sub="' + esc(a.id) + '">My file</button>' : '') +
-        (a.typed && (a.canSubmit || (a.answers && a.answers.graded)) ? '<button class="btn sm' + (a.answers && a.answers.graded ? '' : ' primary') + '" data-answers="' + esc(a.id) + '">' +
+        (a.typed && !a.locked && (a.canSubmit || (a.answers && a.answers.graded)) ? '<button class="btn sm' + (a.answers && a.answers.graded ? '' : ' primary') + '" data-answers="' + esc(a.id) + '">' +
           (a.answers && a.answers.graded ? 'My graded answers' : '✎ Type my answers') + '</button>' : '') +
         (a.canSubmit ? '<button class="btn sm primary" data-upload="' + esc(a.id) + '">' + (sub ? (a.typed ? 'Replace my solution' : 'Replace my answer') : (a.typed ? '⬆ Upload my solution (PDF)' : '⬆ Upload my answer (PDF)')) + '</button>' : '') +
         '</div></div>';

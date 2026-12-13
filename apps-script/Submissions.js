@@ -30,7 +30,7 @@ var SUBMIT = {
 SCHEMA[SUBMIT.ASSIGN_TAB] = [
   'Assignment ID', 'Section ID', 'Title', 'Instructions', 'Material ID',
   'Assessment ID', 'Due At', 'Allow Late', 'Open', 'Folder ID',
-  'Created At', 'Created By', 'Set Files', 'Late Penalty', 'Answer Key'
+  'Created At', 'Created By', 'Set Files', 'Late Penalty', 'Answer Key', 'Unit No'
 ];
 // per-student versions: one row per student per assignment, set number kept for good
 SUBMIT.SETS_TAB = 'AssignmentSets';
@@ -84,8 +84,37 @@ function assignmentOut_(r) {
     folderId: str_(r['Folder ID']),
     sets: setFilesOf_(r),
     latePenalty: Math.max(0, num_(r['Late Penalty']) || 0),
-    answerKey: str_(r['Answer Key'])
+    answerKey: str_(r['Answer Key']),
+    unitNo: Number(r['Unit No']) || 0
   };
+}
+
+/* ---- unit gate (owner, 2026-12-13): a problem set with a Unit No opens for a
+   student only after that unit's learning progress is 100% AND its unit
+   self-assessment is answered (units without statements: 100% only). ---- */
+
+/** null when the student may work on `a`, else the message to show. `cache` keeps one status per request. */
+function assignmentGate_(a, sectionId, studentId, cache) {
+  if (!a.unitNo || !studentId || str_(studentId) === PREVIEW_SESSION_.id) return null;
+  cache = cache || {};
+  if (!cache.status) {
+    var d = learnFor_(sectionId);
+    var outcomes = learnOutcomes_(d.section.subjectId);
+    cache.status = learnStatus_(d.units, outcomes, str_(studentId).toLowerCase(), d.section.subjectId, null, learnLockOn_());
+  }
+  var u = cache.status.units[a.unitNo];
+  if (!u) return null;                       // the subject has no such unit: no gate
+  var roman = ROMAN_[a.unitNo] || a.unitNo;
+  var full = u.total > 0 && u.done >= u.total;
+  if (full && (u.assessed || !u.hasAssessment)) return null;
+  return '🔒 Opens when you finish Unit ' + roman + ' in the Learning space: ' +
+    (full ? 'every lecture and exercise is done — now answer the Unit ' + roman + ' self-assessment.'
+          : u.done + ' of ' + u.total + ' lectures and exercises done' + (u.hasAssessment ? ', then the Unit ' + roman + ' self-assessment.' : '.'));
+}
+
+function requireAssignmentGate_(a, sectionId, studentId) {
+  var msg = assignmentGate_(a, sectionId, studentId);
+  if (msg) throw new Error(msg.replace(/^🔒 /, ''));
 }
 
 /* ---- late penalty: points off for every started minute after the due time ---- */
@@ -167,6 +196,7 @@ function studentSetFile_(session, p) {
   else {
     if (!studentEnrolled_(p.sectionId, session.id)) throw new Error('You are not enrolled in this class.');
     if (!a.open) throw new Error('This problem set is not available.');
+    requireAssignmentGate_(a, p.sectionId, session.id);
     var me = str_(session.id).toLowerCase();
     setNo = setNumbers_(a.id)[me];
     if (!setNo) {
@@ -571,7 +601,9 @@ function studentAssignments_(sectionId, me, assessments) {
       if (str_(r['Student ID']).toLowerCase() === myId) mySets[str_(r['Assignment ID'])] = Number(r['Set No']) || 0;
     });
   }
+  var gateCache = {};
   return list.map(function (a) {
+    var gate = assignmentGate_(a, sectionId, me.studentId, gateCache);
     var mine = null;
     subs.forEach(function (r) {
       if (str_(r['Assignment ID']) === a.id && str_(r['Student ID']).toLowerCase() === myId &&
@@ -586,7 +618,8 @@ function studentAssignments_(sectionId, me, assessments) {
       id: a.id, title: a.title, instructions: a.instructions, materialId: a.materialId,
       sets: a.sets.length, mySet: mySets[a.id] || null,
       dueAt: a.dueAt, allowLate: a.allowLate, latePenalty: a.allowLate ? a.latePenalty : 0, pastDue: pastDue,
-      canSubmit: !pastDue || a.allowLate,
+      canSubmit: !gate && (!pastDue || a.allowLate),
+      locked: gate || '',
       typed: !!a.answerKey,
       answers: answersOut_(myAnswers[a.id] || null, a),
       submission: submissionOut_(mine, a),
@@ -605,6 +638,7 @@ function submitAssignment_(session, p) {
   if (!studentEnrolled_(sid, session.id)) throw new Error('You are not enrolled in this class.');
   var a = assignmentById_(sid, p.assignmentId);
   if (!a.open) throw new Error('This problem set is closed.');
+  requireAssignmentGate_(a, sid, session.id);
   var now = new Date().getTime();
   var dueMs = dateTimeMs_(a.dueAt);
   var late = dueMs !== null && now > dueMs;
