@@ -55,7 +55,7 @@ var ROMAN_ = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', '
 
 /** Units with their topics for a subject, in order. */
 function learnOutline_(subjectId, includeHidden) {
-  var sh = master_().getSheetByName(LEARN.TAB);
+  var sh = sheetIfAny_(LEARN.TAB);
   if (!sh) return [];
   var units = {}, order = [], byLesson = {};
   readTable_(sh).rows.forEach(function (r) {
@@ -119,7 +119,7 @@ function studentLearn_(session, sectionId) {
 
 /** Visible LessonItems rows (lectures, activities, exercises). */
 function learnItemRows_(includeHidden) {
-  var sh = master_().getSheetByName(LEARN.ITEMS);
+  var sh = sheetIfAny_(LEARN.ITEMS);
   if (!sh) return [];
   var out = [];
   readTable_(sh).rows.forEach(function (r) {
@@ -405,7 +405,7 @@ function learnAdminItemMove_(session, p) {
 function learnAdminItemRemove_(session, p) {
   return withLock_(function () {
     var f = learnItemRowById_(p.itemId), fileId = str_(f.row['File ID']), type = str_(f.row['Type']).toUpperCase();
-    f.sheet.deleteRow(f.row._row);
+    f.sheet.deleteRow(f.row._row); touched_(f.sheet);
     if (type !== 'VIDEO' && fileId) {
       var still = readTable_(f.sheet).rows.some(function (x) { return str_(x['File ID']) === fileId; });
       if (!still) { try { DriveApp.getFileById(fileId).setTrashed(true); } catch (e) { /* already gone */ } }
@@ -525,7 +525,7 @@ function learnLockOn_() {
 
 /** Self-assessment statements per unit no for a subject. */
 function learnOutcomes_(subjectId) {
-  var sh = master_().getSheetByName(LEARN.OUTCOMES);
+  var sh = sheetIfAny_(LEARN.OUTCOMES);
   var out = {};
   if (!sh) return out;
   readTable_(sh).rows.forEach(function (r) {
@@ -557,7 +557,7 @@ function learnCountable_(units) {
 
 /** Rows of a master tab for one student (+ subject), read once per request. */
 function learnRowsFor_(tabName, studentId, subjectId) {
-  var sh = master_().getSheetByName(tabName);
+  var sh = sheetIfAny_(tabName);
   if (!sh) return [];
   var me = String(studentId).toLowerCase();
   return readTable_(sh).rows.filter(function (r) {
@@ -722,7 +722,7 @@ function adminLearnProgress_(session, sectionId) {
   d.units.forEach(function (u) { u.outcomes = outcomes[u.no] || []; });
   var subject = d.section.subjectId, lockOn = learnLockOn_();
   var byStudent = function (tabName) {
-    var sh = master_().getSheetByName(tabName), m = {};
+    var sh = sheetIfAny_(tabName), m = {};
     if (!sh) return m;
     readTable_(sh).rows.forEach(function (r) {
       if (str_(r['Subject ID']) !== subject) return;
@@ -786,7 +786,7 @@ function unitIndirectFor_(subjectId) {
       statements.push({ co: o.co, text: 'Unit ' + (ROMAN_[Number(u)] || u) + ' · ' + o.text });
     });
   });
-  var sh = master_().getSheetByName(LEARN.ASSESS);
+  var sh = sheetIfAny_(LEARN.ASSESS);
   if (!sh) return null;
   var latest = {};
   readTable_(sh).rows.forEach(function (r) {

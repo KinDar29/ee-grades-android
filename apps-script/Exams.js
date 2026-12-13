@@ -464,11 +464,11 @@ function removeExam_(session, sectionId, id) {
       var sh = tab_(t);
       readTable_(sh).rows.filter(function (r) { return str_(r['Exam ID']) === e.id; })
         .sort(function (a, b) { return b._row - a._row; })
-        .forEach(function (r) { sh.deleteRow(r._row); });
+        .forEach(function (r) { sh.deleteRow(r._row); }); touched_(sh);
     });
     var sh = tab_(EXAMS.TAB);
     var row = findRow_(sh, 'Exam ID', e.id);
-    if (row) sh.deleteRow(row._row);
+    if (row) sh.deleteRow(row._row); touched_(sh);
     var stillUsed = readTable_(sh).rows.some(function (r) { return str_(r['Pool File ID']) === e.poolFileId; });
     if (!stillUsed && e.poolFileId) { try { DriveApp.getFileById(e.poolFileId).setTrashed(true); } catch (err) { /* gone */ } }
     logAction_(session.id, session.role, 'EXAM_REMOVE', sectionId, { id: e.id, title: e.title });
@@ -706,7 +706,7 @@ function resetExamAttempt_(session, sectionId, examId, studentId) {
         return str_(r['Exam ID']) === exam.id && str_(r['Student ID']).toLowerCase() === me;
       }).sort(function (a, b) { return b._row - a._row; }).forEach(function (r) {
         CacheService.getScriptCache().remove('ans:' + str_(r['Attempt ID']));
-        sh.deleteRow(r._row);
+        sh.deleteRow(r._row); touched_(sh);
       });
     });
   });

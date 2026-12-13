@@ -138,7 +138,7 @@ function deleteSubject_(session, data) {
     }
     var sheet = tab_(TAB.SUBJECTS);
     var row = findRow_(sheet, 'Subject ID', data.id);
-    if (row) sheet.deleteRow(row._row);
+    if (row) { sheet.deleteRow(row._row); touched_(sheet); }
     logAction_(session.id, session.role, 'SUBJECT_DELETE', str_(data.id), '');
     return { ok: true };
   });
@@ -470,7 +470,7 @@ function deleteStudent_(session, data) {
       }
     });
 
-    sheet.deleteRow(row._row);
+    sheet.deleteRow(row._row); touched_(sheet);
     logAction_(session.id, session.role, 'STUDENT_DELETE', id, { name: label, classes: cleared });
     return { id: id, classesCleared: cleared };
   });
@@ -541,7 +541,7 @@ function importStudents_(session, data) {
     if (newRows.length) {
       var start = sheet.getLastRow() + 1;
       ensureRows_(sheet, start + newRows.length);
-      sheet.getRange(start, 1, newRows.length, headers.length).setValues(newRows);
+      sheet.getRange(start, 1, newRows.length, headers.length).setValues(newRows); touched_(sheet);
     }
     logAction_(session.id, session.role, 'STUDENT_IMPORT', '',
       { added: added, updated: updated, skipped: skipped.length });
@@ -580,9 +580,10 @@ function writeEnrollmentIndex_(sectionId, semesterId, studentIds) {
 
   var lastRow = sheet.getLastRow();
   if (lastRow > 1) sheet.getRange(2, 1, lastRow - 1, 4).clearContent();
+  touched_(sheet);
   if (keep.length) {
     ensureRows_(sheet, keep.length + 1);
-    sheet.getRange(2, 1, keep.length, 4).setValues(keep);
+    sheet.getRange(2, 1, keep.length, 4).setValues(keep); touched_(sheet);
   }
 }
 

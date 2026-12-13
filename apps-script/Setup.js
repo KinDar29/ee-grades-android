@@ -253,6 +253,7 @@ function buildMasterTabs_(ss) {
   }
 
   ss.setActiveSheet(ss.getSheetByName(TAB.STUDENTS));
+  clearTableCache();
   return ss;
 }
 

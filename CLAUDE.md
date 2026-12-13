@@ -476,6 +476,18 @@ Rules that matter:
 - Passwords: never reintroduce a shared default. New accounts get
   `randomPassword_()`; admins never get an automatic password.
 - All HTML built in `App.html` must go through `esc()`.
+- **Table cache** (`Utils.js`, TCACHE): master tabs come from `tab_()` /
+  `sheetIfAny_()` — never `master_().getSheetByName()` — so each tab is one
+  object per request. A tab read twice in a request is read once; the tabs in
+  `TCACHE.TABS` are also kept in CacheService (10 min) under a version that
+  every write bumps. Writes through `appendObject_` / `updateObject_` do this
+  themselves; **any other write to a master sheet must call `touched_(sheet)`**.
+  Hand edits (or the Sheets API / connector) are not seen for up to 10 min:
+  run `clearTableCache()` in the editor after editing master tabs directly.
+  A cached copy is dropped when the sheet's row count changed, and `findRow_`
+  checks its hit on the sheet before anyone writes to `_row`. Inside
+  `withLock_` reads always go to the sheet. `api()` logs `TIMING <action> <ms>`
+  (Executions view).
 
 ## Deploying a portal change
 
@@ -1287,3 +1299,13 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   Answer Key, 50 typed items × 2 points, late accepted at −0.5 point per
   minute, new gradebook column "Problem Set N" (max 100, weight 0), shown.
   Problem Set 1 left at 2026-12-14 12:00.
+- **2026-12-13 21:40** — Portal speed (branch `speed`, NOT deployed yet):
+  per-request table reuse + versioned CacheService copies of the rarely
+  changed master tabs (see "Table cache" under Rules); `TIMING` log line per
+  action. Owner's timings before: login 5 s, dashboard 4 s, class 10 s (also
+  on a repeat visit), direct assessment 14 s, learning-space topic/item 6 s.
+  Tested in Node with stubbed Sheets/Cache (23 checks: one read per request,
+  cross-request hit, read-after-write, append/update seen by the next
+  request, hand edit shown after `clearTableCache()`, hand row delete and
+  hand re-sort detected, lock reads the sheet, write/read race never serves
+  the old copy, Dates kept, 100 KB pieces).

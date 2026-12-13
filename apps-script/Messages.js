@@ -224,7 +224,7 @@ function appendObjects_(sheet, objs) {
   });
   var start = sheet.getLastRow() + 1;
   ensureRows_(sheet, start + values.length - 1);
-  sheet.getRange(start, 1, values.length, headers.length).setNumberFormat('@').setValues(values);
+  sheet.getRange(start, 1, values.length, headers.length).setNumberFormat('@').setValues(values); touched_(sheet);
 }
 
 /** Past sends for these classes, newest first: one line per batch. */
@@ -253,7 +253,7 @@ function messageHistory_(sectionIds) {
 /** The student's notifications, newest first. */
 function messagesForStudent_(studentId) {
   var me = str_(studentId).toLowerCase(), out = [];
-  var sh = master_().getSheetByName(MESSAGES.TAB);
+  var sh = sheetIfAny_(MESSAGES.TAB);
   if (!sh) return out;
   readTable_(sh).rows.forEach(function (r) {
     if (str_(r['Student ID']).toLowerCase() !== me || !bool_(r['Notify'])) return;
@@ -280,7 +280,7 @@ function studentMessageRead_(session, p) {
     if (col < 1) return;
     t.rows.forEach(function (r) {
       if (!ids[str_(r['Message ID'])] || str_(r['Student ID']).toLowerCase() !== me || str_(r['Read At'])) return;
-      sh.getRange(r._row, col).setValue(now);
+      sh.getRange(r._row, col).setValue(now); touched_(sh);
       marked++;
     });
   });
