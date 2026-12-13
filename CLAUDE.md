@@ -1299,7 +1299,7 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   Answer Key, 50 typed items × 2 points, late accepted at −0.5 point per
   minute, new gradebook column "Problem Set N" (max 100, weight 0), shown.
   Problem Set 1 left at 2026-12-14 12:00.
-- **2026-12-13 21:40** — Portal speed (branch `speed`, NOT deployed yet):
+- **2026-12-13 21:16** — Portal deployment **version 52** (speed):
   per-request table reuse + versioned CacheService copies of the rarely
   changed master tabs (see "Table cache" under Rules); `TIMING` log line per
   action. Owner's timings before: login 5 s, dashboard 4 s, class 10 s (also
@@ -1309,3 +1309,7 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   request, hand edit shown after `clearTableCache()`, hand row delete and
   hand re-sort detected, lock reads the sheet, write/read race never serves
   the old copy, Dates kept, 100 KB pieces).
+  Deployed from the pinned commit 41bd8f5 (editor matched main first; a Drive
+  export afterwards matched the repo in all 28 files). Checked live: /exec
+  loads; `ping` 2.2 s and `portal` 2.0–2.9 s — ~2 s is Apps Script's fixed
+  cost per call (ping reads no sheet), so no request can go below that.
