@@ -429,11 +429,11 @@ function removeAssignment_(session, sectionId, id) {
         try { DriveApp.getFileById(str_(r['Drive File ID'])).setTrashed(true); } catch (err) { /* already gone */ }
       }
     });
-    rows.sort(function (x, y) { return y._row - x._row; }).forEach(function (r) { sub.deleteRow(r._row); });
+    rows.sort(function (x, y) { return y._row - x._row; }).forEach(function (r) { sub.deleteRow(r._row); }); touched_(sub);
     if (a.folderId) { try { DriveApp.getFolderById(a.folderId).setTrashed(true); } catch (err) { /* gone */ } }
     var sh = tab_(SUBMIT.ASSIGN_TAB);
     var row = findRow_(sh, 'Assignment ID', a.id);
-    if (row) sh.deleteRow(row._row);
+    if (row) { sh.deleteRow(row._row); touched_(sh); }
     logAction_(session.id, session.role, 'ASSIGNMENT_REMOVE', sectionId, { id: a.id, title: a.title, files: rows.length });
     return adminAssignments_(session, sectionId);
   });
@@ -490,7 +490,7 @@ function gradeSubmissions_(session, p) {
     var sh = tab_(SUBMIT.TAB);
     var heads = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return str_(h); });
     var col = heads.indexOf('Raw Score') + 1;
-    if (col > 0) rawCells.forEach(function (c) { sh.getRange(c.row, col).setValue(c.value); });
+    if (col > 0) { rawCells.forEach(function (c) { sh.getRange(c.row, col).setValue(c.value); }); touched_(sh); }
   }
   var out = adminSubmissions_(session, p.sectionId, p.assignmentId);
   out.saved = res.saved;

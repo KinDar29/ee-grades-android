@@ -61,7 +61,7 @@ function migrateCourseFiles_() {
   if (props.getProperty('MATERIALS_MIGRATED')) return;
   withLock_(function () {
     if (props.getProperty('MATERIALS_MIGRATED')) return;
-    var old = master_().getSheetByName(MATERIALS.OLD_TAB);
+    var old = sheetIfAny_(MATERIALS.OLD_TAB);
     if (old && old.getLastRow() > 1) {
       var sh = tab_(MATERIALS.TAB);
       var titles = { SYLLABUS: ['SYLLABUS', 'Syllabus'], TOS_ME: ['TOS', 'TOS — Midterm Exam'], TOS_FE: ['TOS', 'TOS — Final Exam'] };
@@ -298,7 +298,7 @@ function removeMaterial_(session, sectionId, id) {
     var sh = tab_(MATERIALS.TAB);
     var row = findMaterialRow_(sh, sectionId, id);
     var fileId = str_(row['Drive File ID']);
-    sh.deleteRow(row._row);
+    sh.deleteRow(row._row); touched_(sh);
     trashIfUnused_(fileId);
     logAction_(session.id, session.role, 'MATERIAL_REMOVE', sectionId, { id: id, title: str_(row['Title']) });
     return adminMaterials_(session, sectionId);

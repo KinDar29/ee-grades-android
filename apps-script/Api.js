@@ -34,9 +34,12 @@ function api(request) {
   var payload = request.payload || {};
   var token = request.token || '';
 
+  var t0 = Date.now();
   try {
     var result = route_(action, payload, token);
-    return JSON.stringify({ ok: true, data: result === undefined ? null : result });
+    var out = JSON.stringify({ ok: true, data: result === undefined ? null : result });
+    console.log('TIMING ' + action + ' ' + (Date.now() - t0) + ' ms');
+    return out;
   } catch (err) {
     var message = err && err.message ? String(err.message) : String(err);
     var needsAuth = message.indexOf('AUTH:') === 0;
@@ -629,7 +632,7 @@ function saveGradeScale_(session, rows) {
   return withLock_(function () {
     var sheet = tab_(TAB.SCALE);
     if (sheet.getLastRow() > 1) {
-      sheet.getRange(2, 1, sheet.getLastRow() - 1, 4).clearContent();
+      sheet.getRange(2, 1, sheet.getLastRow() - 1, 4).clearContent(); touched_(sheet);
     }
     var clean = rows.filter(function (r) {
       return num_(r.min) !== null && num_(r.max) !== null && num_(r.grade) !== null;
@@ -638,7 +641,7 @@ function saveGradeScale_(session, rows) {
     });
     if (clean.length) {
       ensureRows_(sheet, clean.length + 1);
-      sheet.getRange(2, 1, clean.length, 4).setValues(clean);
+      sheet.getRange(2, 1, clean.length, 4).setValues(clean); touched_(sheet);
     }
     _scaleCache = null;
     logAction_(session.id, session.role, 'SCALE_SAVE', '', { rows: clean.length });

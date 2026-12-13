@@ -361,7 +361,7 @@ function setFinalStatus_(session, sectionId, studentId, status) {
       sh = createTab_(ss, STAB.STATUS, ['Student ID', 'Status', 'Updated']);
     }
     var row = findRow_(sh, 'Student ID', sid);
-    if (row && !st) sh.deleteRow(row._row);
+    if (row && !st) { sh.deleteRow(row._row); touched_(sh); }
     else if (row) updateObject_(sh, row._row, { 'Status': st, 'Updated': nowStamp_() });
     else if (st) appendObject_(sh, { 'Student ID': sid, 'Status': st, 'Updated': nowStamp_() });
     clearSectionSnapshot_(sectionId);
@@ -663,7 +663,7 @@ function deleteAssessment_(session, sectionId, data) {
 
     var ci = letterToIndex_(row['Column']);
     if (ci > GRADES_FIXED.length) ss.getSheetByName(STAB.GRADES).deleteColumn(ci);
-    asSheet.deleteRow(row._row);
+    asSheet.deleteRow(row._row); touched_(asSheet);
     syncAssessments_(ss);
     clearSectionSnapshot_(sectionId);
     logAction_(session.id, session.role, 'ASSESSMENT_DELETE', sectionId, str_(row['Name']));
@@ -780,7 +780,7 @@ function rebuildSummary_(session, sectionId) {
         'Points Possible', 'Percentage', 'Grade', 'Remark', 'Recorded', 'Updated']);
     }
     if (sheet.getLastRow() > 1) {
-      sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).clearContent();
+      sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).clearContent(); touched_(sheet);
     }
     var stamp = nowStamp_();
     var rows = data.roster.map(function (s) {
@@ -794,7 +794,7 @@ function rebuildSummary_(session, sectionId) {
     });
     if (rows.length) {
       ensureRows_(sheet, rows.length + 1);
-      sheet.getRange(2, 1, rows.length, 9).setValues(rows);
+      sheet.getRange(2, 1, rows.length, 9).setValues(rows); touched_(sheet);
     }
     sheet.getRange(2, 5, Math.max(rows.length, 1), 1).setNumberFormat('0.00');
     sheet.getRange(2, 6, Math.max(rows.length, 1), 1).setNumberFormat('0.00');

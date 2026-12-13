@@ -52,6 +52,7 @@ function master_() {
 var _schemaChecked = {};
 
 function tab_(name) {
+  if (_tabSheets[name]) return _tabSheets[name];
   var ss = master_();
   var sh = ss.getSheetByName(name);
   if (!sh) {
@@ -61,7 +62,90 @@ function tab_(name) {
   }
   else if (!_schemaChecked[name] && (name === TAB.STUDENTS || name === TAB.SECTIONS || name === 'Exams' || name === 'Assignments' || name === 'Submissions')) ensureColumns_(sh, SCHEMA[name]);
   _schemaChecked[name] = true;
+  return registerTab_(name, sh);
+}
+
+/* ------------------------------ table cache ------------------------------
+   Speed (2026-12-13). Every master tab is handed out as ONE sheet object per
+   execution (tab_ / sheetIfAny_), so a write through any path can tell which
+   tab it changed (touched_). Two layers:
+   1. per execution: a tab read twice in one request is read from the sheet once;
+   2. across requests: the tabs in TCACHE.TABS (rarely changed) are kept in
+      CacheService under a version number; every write through this code gives
+      the tab a new version, so nobody reads an old copy. Inside withLock_ the
+      cross-request copy is skipped (decisions are taken on the sheet itself).
+   Edits typed straight into the sheet (by hand or the Sheets API) are not
+   seen by this code: they show within TCACHE.TTL seconds, or at once after
+   running clearTableCache() in the editor.                                  */
+var TCACHE = {
+  TTL: 600, PIECE: 30000,
+  TABS: ['Students', 'Admins', 'Semesters', 'Subjects', 'Sections', 'Enrollments', 'Settings',
+    'GradeScale', 'Materials', 'Assignments', 'AssignmentSets', 'Lessons', 'LessonItems',
+    'UnitOutcomes', 'LearnUnlocks', 'AttendanceSchedule', 'AttendanceSessions', 'Exams', 'QuestionBanks']
+};
+var _tabSheets = {};
+var _tabNames = new Map();
+var _tableMemo = {};
+
+function registerTab_(name, sh) {
+  if (!sh) return sh;
+  _tabSheets[name] = sh;
+  _tabNames.set(sh, name);
   return sh;
+}
+
+/** Like master_().getSheetByName(name) (null when missing), but one object per execution. */
+function sheetIfAny_(name) {
+  if (_tabSheets[name]) return _tabSheets[name];
+  return registerTab_(name, master_().getSheetByName(name));
+}
+
+/** Call after writing to a sheet outside appendObject_ / updateObject_. Any sheet may be passed. */
+function touched_(sheet) {
+  var name = sheet && _tabNames.get(sheet);
+  if (!name) return;
+  delete _tableMemo[name];
+  if (TCACHE.TABS.indexOf(name) < 0) return;
+  try { CacheService.getScriptCache().put('tv:' + name, uid_('V'), 21600); } catch (e) { /* cache down: TTL covers it */ }
+}
+
+/** Editor: make every request read the master tabs from the sheets again (after editing them by hand). */
+function clearTableCache() {
+  TCACHE.TABS.forEach(function (n) {
+    delete _tableMemo[n];
+    try { CacheService.getScriptCache().put('tv:' + n, uid_('V'), 21600); } catch (e) { /* ignore */ }
+  });
+  Logger.log('Table cache cleared: ' + TCACHE.TABS.length + ' tabs.');
+}
+
+function copyTable_(t) {
+  return { headers: t.headers.slice(), rows: t.rows.map(function (r) { return Object.assign({}, r); }) };
+}
+
+function tableVersion_(cache, name) {
+  var v = cache.get('tv:' + name);
+  if (!v) { v = uid_('V'); cache.put('tv:' + name, v, 21600); }
+  return v;
+}
+
+function tableFromCache_(cache, key) {
+  var n = cache.get(key + ':n');
+  if (!n) return null;
+  var keys = [];
+  for (var i = 0; i < Number(n); i++) keys.push(key + ':' + i);
+  var got = cache.getAll(keys), parts = [];
+  for (var j = 0; j < keys.length; j++) { if (got[keys[j]] == null) return null; parts.push(got[keys[j]]); }
+  return JSON.parse(parts.join(''), function (k, v) {
+    return v && typeof v === 'object' && v.__d !== undefined && Object.keys(v).length === 1 ? new Date(v.__d) : v;
+  });
+}
+
+function tableToCache_(cache, key, t) {
+  var json = JSON.stringify(t, function (k, v) { var o = this[k]; return o instanceof Date ? { __d: o.getTime() } : v; });
+  var vals = {}, n = 0;
+  for (var i = 0; i < json.length; i += TCACHE.PIECE) vals[key + ':' + (n++)] = json.substring(i, i + TCACHE.PIECE);
+  vals[key + ':n'] = String(n);
+  cache.putAll(vals, TCACHE.TTL);
 }
 
 /** Append any of `names` missing from the header row (used when a new version adds columns). */
@@ -77,6 +161,7 @@ function ensureColumns_(sheet, names) {
       .setBackground(BRAND.HEADER_BG).setFontColor(BRAND.HEADER_FG).setFontWeight('bold');
     present.push(h);
   });
+  touched_(sheet);
 }
 
 /** Create a formatted tab with the given headers. */
@@ -111,13 +196,35 @@ function createTab_(ss, name, headers, systemFromIndex) {
  * Each object also carries a non-enumerable-ish `_row` = its 1-based sheet row.
  */
 function readTable_(sheet) {
+  var name = _tabNames.get(sheet);
+  if (!name) return readTableRaw_(sheet);
+  if (_tableMemo[name]) return copyTable_(_tableMemo[name]);
+  var t = null, cache = null, key = null;
+  if (TCACHE.TABS.indexOf(name) > -1 && _lockDepth === 0) {
+    try {
+      cache = CacheService.getScriptCache();
+      key = 't:' + name + ':' + tableVersion_(cache, name);
+      t = tableFromCache_(cache, key);
+      // rows added or deleted by hand shift every _row: then read the sheet again
+      if (t && t.lastRow !== sheet.getLastRow()) t = null;
+    } catch (e) { t = null; cache = null; }
+  }
+  if (!t) {
+    t = readTableRaw_(sheet);
+    if (cache) { try { tableToCache_(cache, key, t); } catch (e) { /* too big or cache down */ } }
+  }
+  _tableMemo[name] = t;
+  return copyTable_(t);
+}
+
+function readTableRaw_(sheet) {
   var lastRow = sheet.getLastRow();
   var lastCol = sheet.getLastColumn();
-  if (lastRow < 1 || lastCol < 1) return { headers: [], rows: [] };
+  if (lastRow < 1 || lastCol < 1) return { headers: [], rows: [], lastRow: lastRow };
   var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(function (h) {
     return String(h).trim();
   });
-  if (lastRow < 2) return { headers: headers, rows: [] };
+  if (lastRow < 2) return { headers: headers, rows: [], lastRow: lastRow };
   var values = sheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
   var rows = [];
   for (var i = 0; i < values.length; i++) {
@@ -131,13 +238,13 @@ function readTable_(sheet) {
     }
     if (!blank) rows.push(obj);
   }
-  return { headers: headers, rows: rows };
+  return { headers: headers, rows: rows, lastRow: lastRow };
 }
 
 /** Make sure the sheet physically has at least `needed` rows. */
 function ensureRows_(sheet, needed) {
   var have = sheet.getMaxRows();
-  if (needed > have) sheet.insertRowsAfter(have, needed - have + 50);
+  if (needed > have) { sheet.insertRowsAfter(have, needed - have + 50); touched_(sheet); }
 }
 
 /** Append one object as a row, matching by header name. */
@@ -161,6 +268,7 @@ function appendObject_(sheet, obj) {
     return TEXT_COLUMNS[key] ? asText_(v) : v;
   });
   sheet.appendRow(row);
+  touched_(sheet);
   return sheet.getLastRow();
 }
 
@@ -177,16 +285,23 @@ function updateObject_(sheet, rowNumber, obj) {
     if (TEXT_COLUMNS[headers[i]]) current[i] = asText_(current[i]);
   }
   sheet.getRange(rowNumber, 1, 1, headers.length).setValues([current]);
+  touched_(sheet);
 }
 
 /** Find the first row object whose `key` column equals `value` (case-insensitive). */
 function findRow_(sheet, key, value) {
-  var t = readTable_(sheet);
   var needle = String(value == null ? '' : value).trim().toLowerCase();
+  var same = function (v) { return String(v == null ? '' : v).trim().toLowerCase() === needle; };
+  var t = readTable_(sheet);
   for (var i = 0; i < t.rows.length; i++) {
-    if (String(t.rows[i][key] == null ? '' : t.rows[i][key]).trim().toLowerCase() === needle) {
-      return t.rows[i];
-    }
+    if (!same(t.rows[i][key])) continue;
+    // callers write back to row._row: when the table may be a cached copy, check that row on the sheet
+    var col = t.headers.indexOf(key) + 1;
+    if (!_tabNames.get(sheet) || same(sheet.getRange(t.rows[i]._row, col).getValue())) return t.rows[i];
+    touched_(sheet);
+    t = readTableRaw_(sheet);
+    for (var j = 0; j < t.rows.length; j++) if (same(t.rows[j][key])) return t.rows[j];
+    return null;
   }
   return null;
 }
