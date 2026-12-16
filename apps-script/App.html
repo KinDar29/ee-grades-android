@@ -2697,13 +2697,17 @@ function openAnswerForm(sectionId, asgId) {
       ' (angles within 1°). Phasors: magnitude∠angle — type &lt; for ∠, e.g. <code>12.5&lt;-36.87</code> — or rectangular, e.g. <code>10 - j7.5</code>.' +
       ' Type numbers in the unit shown. You can change your answers until they are graded.</div></div>';
     if (graded) html += '<div class="alert"><span class="ic">✓</span><div>Graded: <b>' + f.saved.correct + ' of ' + f.items.length + '</b> right' +
-      (f.saved.score !== null ? ' · ' + fmtPts(f.saved.score) + ' points recorded' : '') + '.</div></div>';
+      (f.saved.score !== null ? ' · ' + fmtPts(f.saved.score) + ' points recorded' : '') + '.' +
+      (f.saved.correct < f.items.length ? ' The correct answer is shown in red under each ✗ item, so you can find where your solution went wrong.' : '') + '</div></div>';
     else if (ro) html += '<div class="alert"><span class="ic">!</span><div>The due time has passed, so answers can no longer be changed.</div></div>';
     html += '<div class="ans-list">' + f.items.map(function (it, i) {
       var mk = marks ? (marks[i] ? '<span class="ans-mark ok">✓</span>' : '<span class="ans-mark no">✗</span>') : '';
+      var kv = f.keys && f.keys[i];
       return '<div class="ans-item"><div class="ans-no">' + (i + 1) + '.' + mk + '</div><div class="ans-fields">' + it.map(function (fd, j) {
         return '<label class="ans-field"><span class="ans-l">' + ansLabel(fd.l) + '</span><span class="ans-c">' + fieldHtml(fd, i, j) + '</span></label>';
-      }).join('') + '</div></div>';
+      }).join('') + (kv ? '<div class="tiny" style="margin-top:4px;color:var(--danger,#c53030)">Correct: ' + it.map(function (fd, j) {
+        return ansLabel(fd.l) + ' = <b>' + esc(kv[j]) + '</b>' + (fd.u && fd.k !== 'cx' && fd.k !== 'pf' && fd.k !== 'ch' ? ' ' + esc(fd.u) : (fd.u && fd.k === 'cx' ? ' ' + esc(fd.u) : ''));
+      }).join(' · ') + '</div>' : '') + '</div></div>';
     }).join('') + '</div>';
     M.root.querySelector('.body').innerHTML = html;
     var foot = document.createElement('footer');

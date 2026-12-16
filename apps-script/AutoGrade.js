@@ -159,11 +159,20 @@ function answerFormItems_(items) {
 
 /** Latest Answers row per student (lower-cased ID) for one assignment. */
 function latestAnswers_(assignmentId) {
-  var out = {};
+  var out = {}, all = {};
   readTable_(tab_(AUTO.TAB)).rows.forEach(function (r) {
     if (str_(r['Assignment ID']) !== str_(assignmentId)) return;
     var k = str_(r['Student ID']).toLowerCase(), prev = out[k];
-    if (!prev || str_(r['Saved At']) >= str_(prev['Saved At'])) out[k] = r;
+    r._ms = stampMs_(r['Saved At']) || 0;
+    (all[k] = all[k] || []).push(r);
+    if (!prev || r._ms >= prev._ms) out[k] = r;
+  });
+  // owner, 2026-12-16: saving the SAME answers again later doesn't make them
+  // late — the time that counts is the first save of these exact answers.
+  Object.keys(out).forEach(function (k) {
+    var r = out[k], same = str_(r['Answers']);
+    r._since = r._ms;
+    all[k].forEach(function (x) { if (str_(x['Answers']) === same && x._ms < r._since) r._since = x._ms; });
   });
   return out;
 }
@@ -179,9 +188,11 @@ function answersOut_(r, a) {
   if (graded) { try { marks = JSON.parse(str_(r['Marks']) || 'null'); } catch (e) { marks = null; } }
   var stamp = r['Saved At'] instanceof Date
     ? Utilities.formatDate(r['Saved At'], APP.TIMEZONE, 'yyyy-MM-dd HH:mm:ss') : str_(r['Saved At']);
+  var since = r._since || stampMs_(r['Saved At']);
+  var minutes = a ? minutesLate_(dateTimeMs_(a.dueAt), since) : 0;
   return {
-    savedAt: stamp, late: bool_(r['Late']),
-    minutesLate: a ? minutesLate_(dateTimeMs_(a.dueAt), stampMs_(r['Saved At'])) : 0,
+    savedAt: stamp, late: a ? minutes > 0 : bool_(r['Late']),
+    minutesLate: minutes,
     graded: graded, correct: graded ? Number(r['Correct']) || 0 : null,
     score: graded && str_(r['Score']) !== '' ? Number(r['Score']) : null, marks: marks,
     filled: answersJson_(r).filter(function (x) { return (x || []).some(function (v) { return str_(v); }); }).length
@@ -216,16 +227,21 @@ function studentAnswerForm_(session, p) {
   if (!studentEnrolled_(sid, session.id)) throw new Error('You are not enrolled in this class.');
   var a = assignmentById_(sid, p.assignmentId);
   if (!a.open) throw new Error('This problem set is not available.');
-  requireAssignmentGate_(a, sid, session.id);
   if (!a.answerKey) throw new Error('This problem set does not take typed answers.');
+  var r = latestAnswers_(a.id)[str_(session.id).toLowerCase()];
+  if (!r) requireAssignmentGate_(a, sid, session.id);
   var setNo = a.sets.length ? ensureSetNo_(a, sid, session.id) : 1;
   var key = answerKeySet_(a.answerKey, setNo);
-  var r = latestAnswers_(a.id)[str_(session.id).toLowerCase()];
   var dueMs = dateTimeMs_(a.dueAt), now = new Date().getTime();
   var pastDue = dueMs !== null && now > dueMs;
   var mine = answersOut_(r, a);
+  // after grading: the correct values of the items the student got wrong (owner, 2026-12-16)
+  var keys = null;
+  if (mine && mine.graded && mine.marks) {
+    keys = key.items.map(function (it, i) { return mine.marks[i] ? null : it.f.map(answerKeyText_); });
+  }
   return {
-    assignmentId: a.id, title: a.title, setNo: setNo, dueAt: a.dueAt, pastDue: pastDue,
+    assignmentId: a.id, title: a.title, setNo: setNo, dueAt: a.dueAt, pastDue: pastDue, keys: keys,
     allowLate: a.allowLate, latePenalty: a.allowLate ? a.latePenalty : 0,
     points: key.points, items: answerFormItems_(key.items),
     answers: r ? answersJson_(r) : null, saved: mine,
@@ -296,7 +312,7 @@ function gradeTypedAnswers_(session, sectionId, assignmentId, onlyNew) {
     var marks = markAnswers_(items, answersJson_(r));
     var correct = marks.filter(function (x) { return x; }).length;
     var raw = round_(correct * points, 2);
-    var when = stampMs_(r['Saved At']), pdf = pdfs[k];
+    var when = r._since || stampMs_(r['Saved At']), pdf = pdfs[k];
     if (pdf && stampMs_(pdf['Submitted At']) > when) when = stampMs_(pdf['Submitted At']);
     var off = a.latePenalty ? round_(a.latePenalty * minutesLate_(dueMs, when), 2) : 0;
     var score = Math.max(0, round_(raw - off, 2));
@@ -335,7 +351,7 @@ function adminAnswerDetail_(session, sectionId, assignmentId, studentId) {
   };
 }
 
-/** The key value as text (admin only). */
+/** The key value as text (admin; students see it for their wrong items after grading). */
 function answerKeyText_(f) {
   function g4(x) { return Number(x).toPrecision(4).replace(/(\.\d*?)0+(e|$)/, '$1$2').replace(/\.(e|$)/, '$1'); }
   if (f.k === 'cx') {

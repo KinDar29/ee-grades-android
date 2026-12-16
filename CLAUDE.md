@@ -216,7 +216,12 @@ change log at the bottom for every change you ship.
   submissions after the due time (new rows only), or "✓ Grade typed answers"
   (again = everyone, replaces hand-typed scores of those students); late
   deduction from the later of answers and PDF; students without typed answers
-  untouched; after grading the student sees ✓/✗ per item. Admin "Answers"
+  untouched; after grading the student sees ✓/✗ per item and, under each ✗,
+  the correct value(s) (`studentAnswerForm_` `keys`, `answerKeyText_`).
+  Late time counts from the FIRST save of the exact answers that are graded
+  (`latestAnswers_` `_since`): re-saving identical answers after the due
+  time is not late. "Latest" rows are picked by time (`stampMs_`), never by
+  the cell text (Sheets stores the stamps as dates). Admin "Answers"
   shows typed vs key. Generators + README ("EE124 problem-set banks …zip",
   root → Problem Sets (per student)) rebuild any unit with `--seed N` for a
   new semester (seed 0 = Dec 2026 sets); question text stays out of this repo.
@@ -1321,3 +1326,15 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   Tested: gate logic with stubs (partial, 100% without / with
   self-assessment, unit without statements, no Unit No, preview), locked
   card has no buttons; table-cache tests still 23/23.
+- **2026-12-16 10:20** — Data: the three EE124 assessment workbooks count
+  **Problem Sets 1–7 separately** (Setup items PS1–PS7 → portal columns
+  "Problem Set 1"…"7", CO by unit: PS1/PS2 CO1, PS3 CO2, PS4/PS7 CO3,
+  PS5/PS6 CO4; equal shares of the 10% PS component). The old single item
+  "Problem Set" matched no portal column, so no PS score ever reached the
+  workbooks. Class Record tab: 6 columns inserted (PS block AD:AQ, %PS AR,
+  SEM GRADE AS). Checked: PS1 scores show in Class Record and Direct
+  Assessment (CO1) in all three. Portal deployment version 54: correct
+  answers under each ✗ after grading; identical late re-save not late;
+  latest answer/submission rows picked by time (the text compare put a
+  Sunday save after a Monday one); the unit gate never blocks a student who
+  already has work in. Tested in Node with stubs (6 checks) + cache 23/23.
