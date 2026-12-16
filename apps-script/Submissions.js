@@ -113,6 +113,8 @@ function assignmentGate_(a, sectionId, studentId, cache) {
 }
 
 function requireAssignmentGate_(a, sectionId, studentId) {
+  var me = str_(studentId).toLowerCase();
+  if (a.unitNo && (latestSubmissions_(a.id)[me] || (a.answerKey && latestAnswers_(a.id)[me]))) return; // already working on it
   var msg = assignmentGate_(a, sectionId, studentId);
   if (msg) throw new Error(msg.replace(/^🔒 /, ''));
 }
@@ -245,7 +247,8 @@ function latestSubmissions_(assignmentId) {
     if (str_(r['Assignment ID']) !== str_(assignmentId)) return;
     var k = str_(r['Student ID']).toLowerCase();
     var prev = out[k];
-    if (!prev || str_(r['Submitted At']) >= str_(prev['Submitted At'])) out[k] = r;
+    r._ms = stampMs_(r['Submitted At']) || 0;
+    if (!prev || r._ms >= prev._ms) out[k] = r;
   });
   return out;
 }
@@ -590,11 +593,7 @@ function studentAssignments_(sectionId, me, assessments) {
   var mySets = {};
   var myAnswers = {};
   if (list.some(function (a) { return a.answerKey; })) {
-    readTable_(tab_(AUTO.TAB)).rows.forEach(function (r) {
-      if (str_(r['Student ID']).toLowerCase() !== myId) return;
-      var id = str_(r['Assignment ID']), prev = myAnswers[id];
-      if (!prev || str_(r['Saved At']) >= str_(prev['Saved At'])) myAnswers[id] = r;
-    });
+    list.forEach(function (a) { if (a.answerKey) { var r = latestAnswers_(a.id)[myId]; if (r) myAnswers[a.id] = r; } });
   }
   if (list.some(function (a) { return a.sets.length; })) {
     readTable_(tab_(SUBMIT.SETS_TAB)).rows.forEach(function (r) {
@@ -603,12 +602,12 @@ function studentAssignments_(sectionId, me, assessments) {
   }
   var gateCache = {};
   return list.map(function (a) {
-    var gate = assignmentGate_(a, sectionId, me.studentId, gateCache);
     var mine = null;
     subs.forEach(function (r) {
       if (str_(r['Assignment ID']) === a.id && str_(r['Student ID']).toLowerCase() === myId &&
-          (!mine || str_(r['Submitted At']) >= str_(mine['Submitted At']))) mine = r;
+          (!mine || (stampMs_(r['Submitted At']) || 0) >= (stampMs_(mine['Submitted At']) || 0))) mine = r;
     });
+    var gate = (mine || myAnswers[a.id]) ? null : assignmentGate_(a, sectionId, me.studentId, gateCache);
     var col = assessments.filter(function (x) { return x.id === a.assessmentId; })[0];
     var raw = col ? me.scores[col.id] : null;
     var scored = col && col.published && raw !== null && raw !== undefined && raw !== '' && !isNaN(raw);
