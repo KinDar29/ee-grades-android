@@ -302,6 +302,110 @@ class Repository(
         return item
     }
 
+    /**
+     * Records that a lecture was opened or an exercise passed (portal
+     * `student.learn.mark`). Saves the new progress into the cached outline.
+     */
+    suspend fun learnMark(sectionId: String, itemId: String, kind: String): LearnMarkResult {
+        val data = api.call(
+            action = "student.learn.mark",
+            payload = buildJsonObject {
+                put("sectionId", sectionId)
+                put("itemId", itemId)
+                put("kind", kind)
+            },
+            token = requireToken()
+        )
+        val r = api.json.decodeFromJsonElement(LearnMarkResult.serializer(), data)
+        cachedLearn(sectionId)?.value?.let { old ->
+            store.putCache(keyLearn(sectionId), api.json.encodeToString(LearnData.serializer(), old.copy(progress = r.progress)))
+        }
+        return r
+    }
+
+    /** Sends a unit self-assessment (ratings 1–5 by statement number); returns the new outline. */
+    suspend fun learnAssess(sectionId: String, unitNo: Int, ratings: Map<Int, Int>): LearnData {
+        val data = api.call(
+            action = "student.learn.assess",
+            payload = buildJsonObject {
+                put("sectionId", sectionId)
+                put("unitNo", unitNo)
+                put("ratings", buildJsonObject { ratings.forEach { (k, v) -> put(k.toString(), v) } })
+            },
+            token = requireToken()
+        )
+        store.putCache(keyLearn(sectionId), data.toString())
+        return api.json.decodeFromJsonElement(LearnData.serializer(), data)
+    }
+
+    /* ---------------------------- typed answers ----------------------------- */
+
+    suspend fun answerForm(sectionId: String, assignmentId: String): AnswerForm {
+        val data = api.call(
+            action = "student.answers",
+            payload = buildJsonObject {
+                put("sectionId", sectionId)
+                put("assignmentId", assignmentId)
+            },
+            token = requireToken()
+        )
+        return api.json.decodeFromJsonElement(AnswerForm.serializer(), data)
+    }
+
+    suspend fun saveAnswers(sectionId: String, assignmentId: String, answers: List<List<String>>): AnswersSaved {
+        val data = api.call(
+            action = "student.answers.save",
+            payload = buildJsonObject {
+                put("sectionId", sectionId)
+                put("assignmentId", assignmentId)
+                put("answers", kotlinx.serialization.json.buildJsonArray {
+                    answers.forEach { row ->
+                        add(kotlinx.serialization.json.buildJsonArray { row.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+                    }
+                })
+            },
+            token = requireToken()
+        )
+        return api.json.decodeFromJsonElement(AnswersSaved.serializer(), data)
+    }
+
+    /** Typed answers not saved yet, kept on the phone so a closed window loses nothing. */
+    suspend fun answerDraft(sectionId: String, assignmentId: String): List<List<String>>? {
+        val (_, text) = store.getCache("ans.draft:$sectionId:$assignmentId") ?: return null
+        return runCatching {
+            api.json.decodeFromString(
+                kotlinx.serialization.builtins.ListSerializer(kotlinx.serialization.builtins.ListSerializer(String.serializer())), text
+            )
+        }.getOrNull()
+    }
+
+    suspend fun putAnswerDraft(sectionId: String, assignmentId: String, answers: List<List<String>>?) {
+        val text = if (answers == null) "null" else api.json.encodeToString(
+            kotlinx.serialization.builtins.ListSerializer(kotlinx.serialization.builtins.ListSerializer(String.serializer())), answers
+        )
+        store.putCache("ans.draft:$sectionId:$assignmentId", text)
+    }
+
+    /* ------------------------------ attendance ------------------------------ */
+
+    suspend fun attendance(sectionId: String): AttendanceData {
+        val data = api.call("student.attendance", buildJsonObject { put("sectionId", sectionId) }, requireToken())
+        return api.json.decodeFromJsonElement(AttendanceData.serializer(), data)
+    }
+
+    suspend fun checkIn(sectionId: String, sessionId: String, code: String): CheckInResult {
+        val data = api.call(
+            action = "student.attendance.checkin",
+            payload = buildJsonObject {
+                put("sectionId", sectionId)
+                put("sessionId", sessionId)
+                put("code", code)
+            },
+            token = requireToken()
+        )
+        return api.json.decodeFromJsonElement(CheckInResult.serializer(), data)
+    }
+
     /* ------------------------------ new scores ------------------------------ */
     /*  The phone remembers every score it has already told the student about
         ("<sectionId>|<assessmentId>" -> score). The first check after sign-in

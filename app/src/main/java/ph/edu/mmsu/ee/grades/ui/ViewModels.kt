@@ -709,6 +709,136 @@ class ClassViewModel : ViewModel() {
         }
     }
 
+    /* ---------------- typed final answers (portal AutoGrade.js) ---------------- */
+
+    /** The answer form being shown, with the student's current values. */
+    var answerForm by mutableStateOf<ph.edu.mmsu.ee.grades.data.AnswerForm?>(null)
+        private set
+    var answerValues by mutableStateOf<List<List<String>>>(emptyList())
+        private set
+    var answerLoading by mutableStateOf<String?>(null)
+        private set
+    var answerSaving by mutableStateOf(false)
+        private set
+    var answerError by mutableStateOf<String?>(null)
+        private set
+    /** Set after a successful save: what to tell the student. */
+    var answerSavedMessage by mutableStateOf<String?>(null)
+        private set
+
+    fun openAnswers(assignmentId: String, onError: (String) -> Unit) {
+        if (answerLoading != null) return
+        viewModelScope.launch {
+            answerLoading = assignmentId
+            answerError = null
+            answerSavedMessage = null
+            try {
+                val f = repo.answerForm(sectionId, assignmentId)
+                val graded = f.saved?.graded == true
+                val draft = if (!graded && f.canSave) repo.answerDraft(sectionId, assignmentId) else null
+                val base = draft ?: f.answers.orEmpty()
+                answerValues = f.items.mapIndexed { i, fields -> fields.indices.map { j -> base.getOrNull(i)?.getOrNull(j).orEmpty() } }
+                answerForm = f
+            } catch (e: ApiException) {
+                if (e.authRequired) authLost = e.message else onError(e.message ?: "Could not open the answers.")
+            } catch (e: OfflineException) {
+                onError(e.message ?: "Could not reach the portal.")
+            } catch (e: Exception) {
+                onError("Could not open the answers.")
+            } finally {
+                answerLoading = null
+            }
+        }
+    }
+
+    fun setAnswer(i: Int, j: Int, v: String) {
+        val f = answerForm ?: return
+        answerValues = answerValues.mapIndexed { a, row -> if (a != i) row else row.mapIndexed { b, x -> if (b == j) v else x } }
+        viewModelScope.launch { repo.putAnswerDraft(sectionId, f.assignmentId, answerValues) }
+    }
+
+    fun closeAnswers() {
+        answerForm = null
+        answerError = null
+        answerSavedMessage = null
+    }
+
+    fun saveAnswers() {
+        val f = answerForm ?: return
+        if (answerSaving) return
+        viewModelScope.launch {
+            answerSaving = true
+            answerError = null
+            try {
+                val r = repo.saveAnswers(sectionId, f.assignmentId, answerValues.map { row -> row.map { it.trim() } })
+                repo.putAnswerDraft(sectionId, f.assignmentId, null)
+                answerSavedMessage = "${r.filled} of ${r.items} items saved on ${r.savedAt}." +
+                    (if (r.late) " This is after the due time, so it is marked late" +
+                        (if (r.deduction > 0) " (${r.minutesLate} min: −${r.deduction.tidy()} points)" else "") + "." else "") +
+                    " You can change them until they are graded."
+                refreshQuietly()
+            } catch (e: ApiException) {
+                if (e.authRequired) authLost = e.message else answerError = e.message
+            } catch (e: OfflineException) {
+                answerError = (e.message ?: "Could not reach the portal.") + " Your answers are kept on this phone."
+            } catch (e: Exception) {
+                answerError = "Could not save. Your answers are kept on this phone — try again."
+            } finally {
+                answerSaving = false
+            }
+        }
+    }
+
+    /* -------------------------------- attendance -------------------------------- */
+
+    var attendance by mutableStateOf<ph.edu.mmsu.ee.grades.data.AttendanceData?>(null)
+        private set
+    var checkingIn by mutableStateOf(false)
+        private set
+    var checkInError by mutableStateOf<String?>(null)
+        private set
+
+    fun loadAttendance() {
+        if (sectionId.isBlank()) return
+        viewModelScope.launch {
+            try {
+                attendance = repo.attendance(sectionId)
+            } catch (e: ApiException) {
+                if (e.authRequired) authLost = e.message
+            } catch (e: Exception) {
+                // The card stays hidden until the next refresh.
+            }
+        }
+    }
+
+    fun checkIn(sessionId: String, code: String, onDone: (String) -> Unit) {
+        if (checkingIn) return
+        viewModelScope.launch {
+            checkingIn = true
+            checkInError = null
+            try {
+                val r = repo.checkIn(sectionId, sessionId, code)
+                val c = r.checkIn
+                onDone(
+                    when {
+                        r.already -> "You were already checked in" + (c?.at?.let { " at $it" } ?: "") + "."
+                        c?.late == true -> "Checked in at ${c.at} — late (${c.minutes} min after the start)."
+                        else -> "Checked in" + (c?.at?.let { " at $it" } ?: "") + " — on time."
+                    }
+                )
+                attendance = repo.attendance(sectionId)
+            } catch (e: ApiException) {
+                if (e.authRequired) authLost = e.message else checkInError = e.message
+            } catch (e: OfflineException) {
+                checkInError = e.message
+            } catch (e: Exception) {
+                checkInError = "Could not check in. Please try again."
+            } finally {
+                checkingIn = false
+            }
+        }
+    }
+
     /** Reload after a change (set assigned, file uploaded) without clearing the screen. */
     private suspend fun refreshQuietly() {
         try {
@@ -754,6 +884,7 @@ class ClassViewModel : ViewModel() {
             } finally {
                 loading = false
             }
+            loadAttendance()
         }
     }
 }
@@ -963,6 +1094,8 @@ class LearnViewModel : ViewModel() {
             itemLoading = itemId
             try {
                 item = repo.learnItem(sectionId, itemId)
+                val st = data?.progress?.items?.get(itemId)
+                if (st != null && st.need == "OPENED" && !st.done) mark(itemId, "OPENED")
             } catch (e: ApiException) {
                 if (e.authRequired) authLost = e.message else itemError = e.message
             } catch (e: OfflineException) {
@@ -978,5 +1111,62 @@ class LearnViewModel : ViewModel() {
     fun closeItem() {
         item = null
         itemError = null
+    }
+
+    /** Short message after an exercise counted as done ("✓ Done · Unit II 80%"). */
+    var notice by mutableStateOf<String?>(null)
+        private set
+
+    fun clearNotice() { notice = null }
+
+    /** The exercise page reported "All N correct" without "Show answers". */
+    fun exercisePassed(itemId: String) {
+        val st = data?.progress?.items?.get(itemId) ?: return
+        if (st.need != "PASSED" || st.done) return
+        mark(itemId, "PASSED")
+    }
+
+    private fun mark(itemId: String, kind: String) {
+        viewModelScope.launch {
+            try {
+                val r = repo.learnMark(sectionId, itemId, kind)
+                data = data?.copy(progress = r.progress)
+                if (r.recorded && kind == "PASSED") {
+                    val u = r.progress.units[r.unitNo.toString()]
+                    val roman = data?.units?.firstOrNull { it.no == r.unitNo }?.roman ?: r.unitNo.toString()
+                    notice = "✓ Exercise done" + (u?.let { " · Unit $roman ${it.pct}%" } ?: "") +
+                        (if (u?.canAssess == true && !u.assessed) " · the unit self-assessment is open" else "")
+                }
+            } catch (e: ApiException) {
+                if (e.authRequired) authLost = e.message
+            } catch (e: Exception) {
+                // Progress is caught up the next time the item is opened or passed.
+            }
+        }
+    }
+
+    var assessing by mutableStateOf(false)
+        private set
+    var assessError by mutableStateOf<String?>(null)
+        private set
+
+    fun assess(unitNo: Int, ratings: Map<Int, Int>, onDone: () -> Unit) {
+        if (assessing) return
+        viewModelScope.launch {
+            assessing = true
+            assessError = null
+            try {
+                data = repo.learnAssess(sectionId, unitNo, ratings)
+                onDone()
+            } catch (e: ApiException) {
+                if (e.authRequired) authLost = e.message else assessError = e.message
+            } catch (e: OfflineException) {
+                assessError = e.message
+            } catch (e: Exception) {
+                assessError = "Could not send your ratings. Please try again."
+            } finally {
+                assessing = false
+            }
+        }
     }
 }
