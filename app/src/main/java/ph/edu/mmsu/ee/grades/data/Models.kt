@@ -314,9 +314,66 @@ data class ProblemSet(
     val allowLate: Boolean = false,
     val pastDue: Boolean = false,
     val canSubmit: Boolean = true,
+    /** Non-blank while the student must finish the unit first (portal 53+): the message to show. */
+    val locked: String = "",
+    /** True when the final answers are typed in and graded automatically. */
+    val typed: Boolean = false,
+    val answers: AnswersStatus? = null,
     val submission: Submission? = null,
     val score: Double? = null,
     val max: Double? = null
+)
+
+/** The student's typed answers for one problem set (portal `answersOut_`). */
+@Serializable
+data class AnswersStatus(
+    val savedAt: String = "",
+    val late: Boolean = false,
+    val minutesLate: Int = 0,
+    val graded: Boolean = false,
+    val correct: Int? = null,
+    val score: Double? = null,
+    /** 1 = right, 0 = wrong, per item, once graded. */
+    val marks: List<Int>? = null,
+    val filled: Int = 0
+)
+
+/** One answer box: label (may hold <sub>), unit, kind num|ang|cx|pf|ch, choices for ch. */
+@Serializable
+data class AnswerField(
+    val l: String = "",
+    val u: String = "",
+    val k: String = "num",
+    val o: List<String> = emptyList()
+)
+
+/** `student.answers`: the answer form of the student's own set. */
+@Serializable
+data class AnswerForm(
+    val assignmentId: String = "",
+    val title: String = "",
+    val setNo: Int = 1,
+    val dueAt: String = "",
+    val pastDue: Boolean = false,
+    val allowLate: Boolean = false,
+    val latePenalty: Double = 0.0,
+    val points: Double = 0.0,
+    val items: List<List<AnswerField>> = emptyList(),
+    val answers: List<List<String>>? = null,
+    val saved: AnswersStatus? = null,
+    val canSave: Boolean = false,
+    /** After grading: the correct values of each wrong item (null for right items). */
+    val keys: List<List<String>?>? = null
+)
+
+@Serializable
+data class AnswersSaved(
+    val savedAt: String = "",
+    val late: Boolean = false,
+    val minutesLate: Int = 0,
+    val deduction: Double = 0.0,
+    val filled: Int = 0,
+    val items: Int = 0
 )
 
 @Serializable
@@ -345,7 +402,55 @@ data class SubmitResult(
 @Serializable
 data class LearnData(
     val section: ClassSection = ClassSection(),
-    val units: List<LearnUnit> = emptyList()
+    val units: List<LearnUnit> = emptyList(),
+    /** The student's progress, unit lock and self-assessments (portal 46+). */
+    val progress: LearnProgress? = null,
+    /** Ratings at or below this get "redo" advice. */
+    val lowRating: Int = 3
+)
+
+@Serializable
+data class LearnProgress(
+    val items: Map<String, LearnItemState> = emptyMap(),
+    /** Keyed by unit number as text ("1", "2", …). */
+    val units: Map<String, LearnUnitState> = emptyMap()
+)
+
+@Serializable
+data class LearnItemState(
+    /** OPENED (lectures, supplementary) or PASSED (exercises). */
+    val need: String = "",
+    val done: Boolean = false
+)
+
+@Serializable
+data class LearnUnitState(
+    val total: Int = 0,
+    val done: Int = 0,
+    val pct: Int = 0,
+    val hasAssessment: Boolean = false,
+    val assessed: Boolean = false,
+    val ratings: Map<String, Int>? = null,
+    val assessedAt: String = "",
+    val locked: Boolean = false,
+    val canAssess: Boolean = false
+)
+
+/** One "I can …" statement of a unit's self-assessment. */
+@Serializable
+data class LearnOutcome(
+    val no: Int = 0,
+    val text: String = "",
+    val co: String = "",
+    val practice: List<String> = emptyList()
+)
+
+@Serializable
+data class LearnMarkResult(
+    val progress: LearnProgress = LearnProgress(),
+    val recorded: Boolean = false,
+    val itemId: String = "",
+    val unitNo: Int = 0
 )
 
 @Serializable
@@ -353,7 +458,8 @@ data class LearnUnit(
     val no: Int = 0,
     val roman: String = "",
     val title: String = "",
-    val topics: List<LearnTopic> = emptyList()
+    val topics: List<LearnTopic> = emptyList(),
+    val outcomes: List<LearnOutcome> = emptyList()
 )
 
 @Serializable
@@ -495,3 +601,37 @@ data class Cached<T>(
     val savedAt: Long,
     val fromCache: Boolean
 )
+
+/* ------------------------------ attendance ------------------------------ */
+
+/** `student.attendance`: the open meeting (if any), totals and history. */
+@Serializable
+data class AttendanceData(
+    val open: AttendanceMeeting? = null,
+    val history: List<AttendanceMeeting> = emptyList(),
+    val totals: AttendanceTotals = AttendanceTotals(),
+    val lateMinutes: Int = 15
+)
+
+@Serializable
+data class AttendanceMeeting(
+    val sessionId: String = "",
+    val date: String = "",
+    val day: String = "",
+    val start: String = "",
+    val end: String = "",
+    /** PRESENT, LATE, ABSENT, or blank/other while the meeting is still open. */
+    val status: String = "",
+    val at: String = "",
+    val minutes: Int = 0,
+    val open: Boolean = false
+)
+
+@Serializable
+data class AttendanceTotals(val present: Int = 0, val late: Int = 0, val absent: Int = 0)
+
+@Serializable
+data class CheckInResult(val already: Boolean = false, val checkIn: CheckInInfo? = null)
+
+@Serializable
+data class CheckInInfo(val at: String = "", val minutes: Int = 0, val late: Boolean = false)

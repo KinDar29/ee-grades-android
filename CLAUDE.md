@@ -368,8 +368,8 @@ change log at the bottom for every change you ship.
   (`ATT.LATE_MIN`) — or after check-in was started (`Opened At`) when the
   instructor started it after the scheduled start (`lateFromMs`). No check-in by the end (or after Close) = ABSENT; days
   with no meeting started are not counted. 5 wrong codes per student per
-  meeting (CacheService). Web portal only — the Android app has no
-  attendance card yet.
+  meeting (CacheService). The Android app has the student card
+  from 1.4.0.
 - Standings (`standingOf_` in `Sections.js`), shared by the class record and
   the summary: PASSED, CONDITIONAL (4.00), FAILED, INC, DROPPED, NONE (no
   scores). INC/Dropped are set per student in the admin gradebook and stored in
@@ -417,9 +417,9 @@ change log at the bottom for every change you ship.
   replaces the workbook's Indirect tab data (Course Assessment Data Sheet and
   Indirect tab) — per-CO rating = mean of the student's latest statement
   ratings for that CO, %CO = rating/5×100, matched by student number to the
-  workbook (owner's choice: replaces the Google Form survey). App 1.3.x does
-  not report progress (no JS bridge) — app-only students can't complete a
-  unit until the app is updated.
+  workbook (owner's choice: replaces the Google Form survey). App 1.4.0+
+  reports progress too (lecture opened → OPENED; exercise pass read from the
+  page's console, see Android notes); 1.3.x does not.
 - **More practice in Units II–VII** (2026-12-10, owner's request): every
   lecture has ONE measurable Bloom's-verb "Desired learning outcome"
   (owner, 2026-12-10: one per topic), a "Think it
@@ -545,6 +545,24 @@ Rules that matter:
   View mine → `student.submission`, score when published) and **Materials**
   (`materials`, grouped by week/unit; falls back to `files`). Exams stay
   portal-only.
+- From 1.4.0 (same rules as the portal, no server change):
+  **learning progress** — `ui/LearnScreen.kt` shows each unit's % / 🔒 /
+  self-assessed, ✓ on done topics and items; opening a lecture or SUPP item
+  calls `student.learn.mark` OPENED; exercise pages get `PASS_REPORTER` (the
+  portal's LEARN_PASS_REPORTER rule: "All N correct" in `#score`, no "Show
+  answers" since the last "New") which writes `__EE_LEARN_PASS__` to the
+  console — `WebChromeClient.onConsoleMessage` picks it up (still no JS
+  bridge) → `student.learn.mark` PASSED; unit page ends with the
+  self-assessment card (opens at 100%, 1–5 chips per statement →
+  `student.learn.assess`; ratings ≤ `lowRating` list their practice
+  exercises); a locked unit only shows the lock message.
+  **Problem sets** — the `locked` message replaces the buttons; "✎ Type my
+  answers" / "My graded answers" (`ui/AnswersAndAttendance.kt`
+  `AnswersDialog`: `student.answers` / `student.answers.save`, draft kept in
+  DataStore `ans.draft:<section>:<asg>` until saved, unreadable entries red
+  as in the portal, ✓/✗ and "Correct: …" from `keys` after grading).
+  **Attendance** card (`student.attendance` / `student.attendance.checkin`,
+  4-digit code, totals).
 - From 1.3.1 the student home shows "Update available: version X" with a
   Download button (`data/UpdateCheck.kt`: HEAD on `/releases/latest`, reads the
   redirect's `/tag/vX` — no GitHub API rate limit; once per app start).
@@ -1338,3 +1356,9 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   latest answer/submission rows picked by time (the text compare put a
   Sunday save after a Monday one); the unit gate never blocks a student who
   already has work in. Tested in Node with stubs (6 checks) + cache 23/23.
+- **2026-12-20** — App **1.4.0** (versionCode 6): learning progress (lectures
+  opened / exercises passed are recorded, unit %, lock, unit
+  self-assessment), problem-set unit gate message, typed final answers with
+  graded ✓/✗ and correct values, attendance check-in. No portal change.
+  Pass reporter checked in Chrome (fires once; not after Show answers; again
+  allowed after New). Debug build: see CI.

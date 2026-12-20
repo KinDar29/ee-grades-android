@@ -100,6 +100,19 @@ fun ClassScreen(
         ViewOnlyPdf(file = file, title = label, onClose = { viewing = null })
     }
 
+    vm.answerForm?.let { form ->
+        AnswersDialog(
+            form = form,
+            values = vm.answerValues,
+            saving = vm.answerSaving,
+            error = vm.answerError,
+            savedMessage = vm.answerSavedMessage,
+            onChange = { i, j, v -> vm.setAnswer(i, j, v) },
+            onSave = { vm.saveAnswers() },
+            onClose = { vm.closeAnswers() }
+        )
+    }
+
     val data = vm.data
     val title = data?.section?.run { subjectCode.ifBlank { name } }?.ifBlank { "Class" } ?: "Class"
 
@@ -157,6 +170,17 @@ fun ClassScreen(
 
                     item { LearnCard(onOpenLearn) }
 
+                    vm.attendance?.let { att ->
+                        item {
+                            AttendanceCard(
+                                data = att,
+                                checkingIn = vm.checkingIn,
+                                error = vm.checkInError,
+                                onCheckIn = { sid, code -> vm.checkIn(sid, code, toast) }
+                            )
+                        }
+                    }
+
                     if (data.assignments.isNotEmpty()) {
                         item {
                             ProblemSetsCard(
@@ -176,7 +200,9 @@ fun ClassScreen(
                                 },
                                 onViewMine = { ps ->
                                     vm.openMySubmission(ps.id, context.cacheDir, { showPdf(it, ps.title) }, toast)
-                                }
+                                },
+                                answersLoading = vm.answerLoading,
+                                onAnswers = { ps -> vm.openAnswers(ps.id, toast) }
                             )
                         }
                     }
@@ -488,7 +514,9 @@ private fun ProblemSetsCard(
     onGetSet: (ProblemSet) -> Unit,
     onOpenMaterial: (String, String) -> Unit,
     onUpload: (ProblemSet) -> Unit,
-    onViewMine: (ProblemSet) -> Unit
+    onViewMine: (ProblemSet) -> Unit,
+    answersLoading: String?,
+    onAnswers: (ProblemSet) -> Unit
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = 12.dp)) {
@@ -526,7 +554,38 @@ private fun ProblemSetsCard(
                         color = if (ps.submission == null && ps.score == null) MaterialTheme.colorScheme.error
                         else MaterialTheme.colorScheme.primary
                     )
+                    if (ps.typed && ps.locked.isBlank()) {
+                        val t = ps.answers
+                        Text(
+                            when {
+                                t == null -> "Final answers: not typed yet — press “Type my answers”."
+                                t.graded -> "Final answers graded: ${t.correct ?: 0} right"
+                                else -> "✓ Final answers saved (${t.filled} typed) on ${t.savedAt}" +
+                                    (if (t.late) " · late" else "") + " · you can change them until they are graded"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (ps.locked.isNotBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                            Text("🔒 " + ps.locked, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(10.dp))
+                        }
+                        return@Column
+                    }
                     Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val busy = opening != null || uploading != null
+                        if (ps.typed && (ps.canSubmit || ps.answers?.graded == true)) {
+                            val gradedA = ps.answers?.graded == true
+                            BusyButton(
+                                label = if (gradedA) "My graded answers" else "✎ Type my answers",
+                                spinning = answersLoading == ps.id, enabled = !busy && answersLoading == null, primary = !gradedA
+                            ) { onAnswers(ps) }
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         val busy = opening != null || uploading != null
                         if (ps.sets > 0) {
