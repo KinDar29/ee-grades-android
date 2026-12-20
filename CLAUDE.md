@@ -595,7 +595,10 @@ Rules that matter:
 ## Releasing the Android app
 
 - Every push builds a **test** APK (artifact `ee-grades-debug-apk`, app ID
-  `.debug`, installs next to the real app).
+  `.debug`, installs next to the real app). Pushes to branches other than
+  `main` also put it on a GitHub **pre-release `test-<branch>`** (never
+  "latest", so the update check and the students' link ignore it) — Claude's
+  sessions can download release files but not artifacts.
 - To release: bump `versionCode` and `versionName` in `app/build.gradle.kts`
   and merge to `main`. The workflow sees there is no Release `v<versionName>`
   yet, builds the APK signed with the permanent key, and publishes the Release
@@ -1391,3 +1394,6 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   passed CI. Checked in Chrome with a mock `EEApp`: a blob download becomes a
   save message, sign-out goes to the app; `node --check` on App.html's script.
   Release order: deploy the portal (version 55), then merge `app15`.
+- **2026-12-20 19:41** — CI: branch test builds also published as
+  pre-release `test-<branch>`; `test-app15` (1.5.0 debug) sent to the owner.
+  `releases/latest` still v1.4.0.
