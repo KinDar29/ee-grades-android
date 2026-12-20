@@ -75,6 +75,25 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      # A test build of a branch is also put on a GitHub pre-release
+      # "test-<branch>" (never "latest", so students' update check and the
+      # download link ignore it) — artifacts can't be fetched from Claude's
+      # sessions, release files can.
+      - name: Publish test build as a pre-release
+        if: steps.plan.outputs.release != 'true' && github.ref != 'refs/heads/main' && startsWith(github.ref, 'refs/heads/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VER: ${{ steps.plan.outputs.version }}
+        run: |
+          branch="${GITHUB_REF#refs/heads/}"
+          tag="test-${branch//[^A-Za-z0-9._-]/-}"
+          cp app/build/outputs/apk/debug/*.apk "$RUNNER_TEMP/ee-grades-test.apk"
+          gh release delete "$tag" --cleanup-tag --yes >/dev/null 2>&1 || true
+          gh release create "$tag" "$RUNNER_TEMP/ee-grades-test.apk" \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "TEST build $VER ($branch) — not for students" \
+            --notes "Debug build of branch $branch (app ID ph.edu.mmsu.ee.grades.debug, installs next to the real app)."
+
       # ------------------------------ releases ------------------------------
       - name: Build signed release APK
         if: steps.plan.outputs.release == 'true'
