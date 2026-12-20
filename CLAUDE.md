@@ -280,8 +280,8 @@ change log at the bottom for every change you ship.
   `creditAllSections`, sets it on the same-titled re-exam in every sibling
   section), so changing the credit in Edit re-applies (up or
   down, never below the original); manual edits to a re-exam taker's cell
-  are overwritten by the next sync. Web portal only — the Android app doesn't show
-  assignments or exams yet.
+  are overwritten by the next sync. In the app, exams run in the portal
+  inside the app (1.5.0+).
 - `Messages.js` — **✉ Message students** (class page button → `manageMessages`
   in App.html): one message (subject + body with placeholders `{first}`,
   `{last}`, `{name}`, `{id}`, `{section}`, `{subject}`, `{score}`, `{max}`,
@@ -563,6 +563,27 @@ Rules that matter:
   as in the portal, ✓/✗ and "Correct: …" from `keys` after grading).
   **Attendance** card (`student.attendance` / `student.attendance.checkin`,
   4-digit code, totals).
+- From 1.5.0 the **full portal opens inside the app** (`ui/PortalScreen.kt`,
+  owner's choice 2026-12-20: "make them the same, even the admin") — student
+  home "Exams, messages and more", class page "🧪 Exams", admin home "Full
+  portal", admin class "Edit in portal". A WebView on `API_URL` (JS + DOM
+  storage, third-party cookies on; main-frame navigation only to
+  script.google.com / *.googleusercontent.com, everything else and every
+  new-window link → phone's browser). androidx.webkit: a document-start script
+  sets `window.__EE_APP_TOKEN__` (the app's token) in the
+  `https://*.googleusercontent.com` frames, and a web message listener
+  `EEApp` (same frames) takes `{t:'save', name, mime, data(base64)}` → saved
+  to Downloads (Android 10+; older: cache + FileProvider) and opened, and
+  `{t:'signout', msg}` → the app signs out. File inputs → system picker
+  (`onShowFileChooser`); element full screen (exam guard) →
+  `onShowCustomView` over everything with the system bars hidden, Back
+  leaves full screen (the portal counts it as an exit, as in a browser).
+  Portal side (App.html "INSIDE THE APP"): `inApp()`, the app's token is used
+  instead of the saved one, sign-out / expired session go to the app instead
+  of reloading, and a capture click handler turns every `a[download]` blob:/
+  data: link into an `EEApp` save. Browsers are unaffected (no `EEApp`).
+  Without the portal deployment the app still works there, but the person
+  signs in once inside it and downloads do nothing.
 - From 1.3.1 the student home shows "Update available: version X" with a
   Download button (`data/UpdateCheck.kt`: HEAD on `/releases/latest`, reads the
   redirect's `/tag/vX` — no GitHub API rate limit; once per app start).
@@ -1362,3 +1383,11 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   graded ✓/✗ and correct values, attendance check-in. No portal change.
   Pass reporter checked in Chrome (fires once; not after Show answers; again
   allowed after New). Debug build: see CI.
+- **2026-12-20 18:40** — App **1.5.0** (versionCode 7) on branch `app15`,
+  NOT merged/released yet: the full portal inside the app (see Android notes)
+  for exams, messages and the whole admin area. Portal App.html "INSIDE THE
+  APP" block (in-app sign-in, downloads, sign-out) committed but **not
+  deployed** — no browser on the owner's computer was reachable. Debug build
+  passed CI. Checked in Chrome with a mock `EEApp`: a blob download becomes a
+  save message, sign-out goes to the app; `node --check` on App.html's script.
+  Release order: deploy the portal (version 55), then merge `app15`.
