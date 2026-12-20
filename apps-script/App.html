@@ -263,11 +263,46 @@ function confirmDialog(title, message, confirmLabel, danger) {
   });
 }
 
+/* ============================ INSIDE THE APP ============================= */
+/*
+ * The Android app (1.5.0+) can open this page inside itself. It then puts its
+ * own sign-in in window.__EE_APP_TOKEN__ (before the page's scripts run) and
+ * offers window.EEApp.postMessage for what an Android web view can't do:
+ * saving downloads and signing out of the app.
+ */
+function inApp() { return !!(window.EEApp && window.__EE_APP_TOKEN__); }
+function tellApp(msg) {
+  try { if (window.EEApp) { window.EEApp.postMessage(JSON.stringify(msg)); return true; } } catch (e) { /* not in the app */ }
+  return false;
+}
+/** In the app, signing out (or an expired session) signs out of the app too. */
+function appSignOut(message) {
+  if (!inApp()) return false;
+  tellApp({ t: 'signout', msg: message || '' });
+  return true;
+}
+// Downloads: a web view can't save blob: links, so hand the bytes to the app.
+document.addEventListener('click', function (e) {
+  if (!window.EEApp) return;
+  var a = e.target && e.target.closest ? e.target.closest('a[download]') : null;
+  if (!a || !/^(blob:|data:)/.test(a.href)) return;
+  e.preventDefault();
+  var name = a.getAttribute('download') || 'download';
+  fetch(a.href).then(function (r) { return r.blob(); }).then(function (b) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      var s = String(fr.result), i = s.indexOf(',');
+      tellApp({ t: 'save', name: name, mime: b.type || 'application/octet-stream', data: s.slice(i + 1) });
+    };
+    fr.readAsDataURL(b);
+  }).catch(function () { toast('Could not save the file.', 'bad'); });
+}, true);
+
 /* ================================== BOOT ================================== */
 
 document.addEventListener('DOMContentLoaded', function () {
   bindShell();
-  S.token = loadToken();
+  S.token = inApp() ? String(window.__EE_APP_TOKEN__) : loadToken();
 
   try {
     var carried = sessionStorage.getItem('care.msg');
@@ -310,7 +345,8 @@ function resumeSession() {
     S.profile = res.profile;
     showApp();
     afterSignIn(res);
-  }).catch(function () {
+  }).catch(function (err) {
+    if (appSignOut((err && err.message) || '')) return;
     saveToken('');
   });
 }
@@ -336,6 +372,7 @@ function bindShell() {
   });
 
   $('#btnSignOut').addEventListener('click', function () {
+    if (appSignOut('')) return;
     saveToken('');
     location.reload();
   });
@@ -369,6 +406,7 @@ function showApp() {
 }
 
 function forceSignOut(message) {
+  if (appSignOut(message)) return;
   saveToken('');
   if (message) try { sessionStorage.setItem('care.msg', message); } catch (e) {}
   setTimeout(function () { location.reload(); }, 400);
@@ -485,7 +523,7 @@ function promptEmailVerify() {
           route();
         }).catch(function (err) { busy(btn, false); msg.innerHTML = alertBox('error', err.message); });
       });
-      root.querySelector('#evOut').addEventListener('click', function () { saveToken(''); location.reload(); });
+      root.querySelector('#evOut').addEventListener('click', function () { if (appSignOut('')) return; saveToken(''); location.reload(); });
     }
   });
 }

@@ -13,8 +13,8 @@ android {
         applicationId = "ph.edu.mmsu.ee.grades"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.4.0"
+        versionCode = 7
+        versionName = "1.5.0"
 
         // ---------------------------------------------------------------
         // The only line you must edit before the app will talk to anything.
@@ -103,4 +103,5 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
     implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.webkit)
 }

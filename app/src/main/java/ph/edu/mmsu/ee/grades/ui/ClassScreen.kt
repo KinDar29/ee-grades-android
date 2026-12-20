@@ -68,6 +68,7 @@ fun ClassScreen(
     sectionId: String,
     onBack: () -> Unit,
     onOpenLearn: () -> Unit,
+    onOpenPortal: () -> Unit,
     onAuthLost: (String?) -> Unit
 ) {
     val vm: ClassViewModel = viewModel()
@@ -169,6 +170,14 @@ fun ClassScreen(
                     }
 
                     item { LearnCard(onOpenLearn) }
+
+                    item {
+                        PortalCard(
+                            title = "🧪 Exams",
+                            body = "Unit exams open in the full portal (same as on the website).",
+                            onOpen = onOpenPortal
+                        )
+                    }
 
                     vm.attendance?.let { att ->
                         item {

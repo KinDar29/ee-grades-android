@@ -48,6 +48,7 @@ import ph.edu.mmsu.ee.grades.data.RosterEntry
 fun AdminHomeScreen(
     onOpenSection: (ClassSummary) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenPortal: () -> Unit,
     onAuthLost: (String?) -> Unit
 ) {
     val vm: AdminHomeViewModel = viewModel()
@@ -106,6 +107,15 @@ fun AdminHomeScreen(
                             text = data.profile.name.ifBlank { data.profile.email },
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    item {
+                        PortalCard(
+                            title = "Full portal",
+                            body = "Edit grades, problem sets and grading, exams, materials, learning space, attendance, " +
+                                "messages, dashboards, data sheets and reports — everything on the website.",
+                            onOpen = onOpenPortal
                         )
                     }
 
@@ -221,6 +231,7 @@ private fun SectionCard(section: ClassSummary, onClick: () -> Unit) {
 fun AdminSectionScreen(
     sectionId: String,
     onBack: () -> Unit,
+    onOpenPortal: () -> Unit,
     onAuthLost: (String?) -> Unit
 ) {
     val vm: AdminSectionViewModel = viewModel()
@@ -252,6 +263,7 @@ fun AdminSectionScreen(
                     }
                 },
                 actions = {
+                    androidx.compose.material3.TextButton(onClick = onOpenPortal) { Text("Edit in portal") }
                     IconButton(onClick = { vm.refresh() }) {
                         Icon(Icons.Filled.Refresh, contentDescription = "Refresh")
                     }

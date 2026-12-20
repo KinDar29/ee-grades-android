@@ -50,6 +50,7 @@ fun HomeScreen(
     profile: Profile?,
     onOpenClass: (ClassSummary) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenPortal: () -> Unit,
     onAuthLost: (String?) -> Unit
 ) {
     val vm: HomeViewModel = viewModel()
@@ -121,6 +122,14 @@ fun HomeScreen(
 
                     newVersion?.let { v ->
                         item { UpdateBanner(v) }
+                    }
+
+                    item {
+                        PortalCard(
+                            title = "Exams, messages and more",
+                            body = "Take unit exams and read messages from your instructor in the full portal.",
+                            onOpen = onOpenPortal
+                        )
                     }
 
                     if (home.announcement.isNotBlank()) {

@@ -24,6 +24,7 @@ private object Route {
     const val CLASS = "class"
     const val SECTION = "section"
     const val LEARN = "learn"
+    const val PORTAL = "portal"
 }
 
 /**
@@ -77,6 +78,7 @@ private fun SignedInNav(app: AppViewModel) {
                 AdminHomeScreen(
                     onOpenSection = { nav.navigate("${Route.SECTION}/${it.id}") },
                     onOpenSettings = { nav.navigate(Route.SETTINGS) },
+                    onOpenPortal = { nav.navigate(Route.PORTAL) },
                     onAuthLost = onAuthLost
                 )
             } else {
@@ -84,6 +86,7 @@ private fun SignedInNav(app: AppViewModel) {
                     profile = profile,
                     onOpenClass = { nav.navigate("${Route.CLASS}/${it.id}") },
                     onOpenSettings = { nav.navigate(Route.SETTINGS) },
+                    onOpenPortal = { nav.navigate(Route.PORTAL) },
                     onAuthLost = onAuthLost
                 )
             }
@@ -98,6 +101,7 @@ private fun SignedInNav(app: AppViewModel) {
                 sectionId = sectionId,
                 onBack = { nav.popBackStack() },
                 onOpenLearn = { nav.navigate("${Route.LEARN}/$sectionId") },
+                onOpenPortal = { nav.navigate(Route.PORTAL) },
                 onAuthLost = onAuthLost
             )
         }
@@ -120,7 +124,15 @@ private fun SignedInNav(app: AppViewModel) {
             AdminSectionScreen(
                 sectionId = entry.arguments?.getString("sectionId").orEmpty(),
                 onBack = { nav.popBackStack() },
+                onOpenPortal = { nav.navigate(Route.PORTAL) },
                 onAuthLost = onAuthLost
+            )
+        }
+
+        composable(Route.PORTAL) {
+            PortalScreen(
+                onClose = { nav.popBackStack() },
+                onSignedOut = { message -> app.signOut(message) }
             )
         }
 
