@@ -1416,4 +1416,18 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
 - **2026-12-22 09:40** — 1.5.0 (branch `app15`, unreleased): in-app update
   prompt (see Android notes). Only users on 1.5.0+ get it; 1.4.x still has
   the home-page banner.
+- **2026-12-22 13:40** — Data only (live within ~10 min, no deployment):
+  U6A lecture "Reading a single-line diagram" gained **"From the drawing to
+  the real thing"** (owner's request): five cards G → step-up T → line →
+  step-down T → motor, each a photo of the real equipment with its IEC symbol
+  and what to read from it, then the same system as an SLD numbered 1–5.
+  Photos hotlinked from Wikimedia Commons (`Special:FilePath/…?width=480`:
+  Tourgroup1940.jpg PD, Electrical_Substation.JPG PD,
+  Electric_power_transmission.jpg, Pylon_transformer_in_Syria.jpg CC BY 3.0
+  DE, Silniki_by_Zureks.jpg) with credits; each card has a drawn fallback
+  under the photo (`onerror` removes a photo that doesn't load), so nothing
+  shows broken offline. Commons was unreachable from Claude's session, so
+  the photos themselves were not seen before publishing. New Drive file
+  `16W3lmpNZapcgF7BgrhAjaGynMsn25Thq` (v5) in LessonItems F76 (E76 summary
+  updated); v4 `1uk55jhePxHYySseYWZrs0DEXEEnkx7Z_` kept for rollback.
 
