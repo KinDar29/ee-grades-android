@@ -1397,3 +1397,9 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
 - **2026-12-20 19:41** — CI: branch test builds also published as
   pre-release `test-<branch>`; `test-app15` (1.5.0 debug) sent to the owner.
   `releases/latest` still v1.4.0.
+- **2026-12-22 08:52** — 1.5.0 test (branch `app15`): owner's tablet showed
+  the portal stuck in a ~150-px strip under Google's banner (the iframe's
+  default height). Fix: the portal WebView gets MATCH_PARENT layout params and
+  loads only after its first real layout. New `test-app15` build sent; still
+  not released, portal still not deployed.
+
