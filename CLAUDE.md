@@ -1443,4 +1443,29 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   shown under 780 px). Checked in Chrome, light and dark, 860 and 390 px.
   New Drive file `1pkoviNLnQBKHalUk6gKke61fXyqI8cQ3` (v6) in LessonItems F76;
   v5 `16W3lmpNZapcgF7BgrhAjaGynMsn25Thq` and v4 kept for rollback.
+- **2026-12-22 14:30** — Data only: U6A gained a **3-D simulator** "from
+  generation to utilization" (owner: 3-D, animated current flow, real
+  switches, change source voltage / Δ–Y connections / motor size). three.js
+  r128 from cdnjs, built by `tools/lecture-kit/w_sr3d.js` (copy of the
+  script at the end of the page, outside the `E:` markers): power plant
+  (turbine + generator) → metal-clad **generator breaker** → T1 → live-tank
+  **HV breaker** → gantry → towers → gantry → **disconnect switch** (blades
+  swing up) → T2 → **fuse cutouts** → factory motor + pump; dots run along
+  each conductor, speed ∝ √(amperes) (fastest in the 4.16 kV zone).
+  Controls: generator kV 12–15, load 0–40 MW, pf 0.6–1, T1/T2 Δ–Y · Y–Δ ·
+  Y–Y · Δ–Δ, device buttons (or tap the lamps/blades/fuses; red = closed,
+  green = open). Model: 100 MVA base, zone bases 13.8/230/4.16 kV, T1 50 MVA
+  X 10 %, line 100 km 0.05+j0.40 Ω/km, T2 30 MVA X 8 %, constant-power load
+  iterated (collapse below 0.45 pu); table of actual/pu voltage and angle
+  (HV leads 30° in Δ–Y/Y–Δ, ANSI) and current per zone, generator P/Q, line
+  loss, T1/T2 loading, winding V/I for Y vs Δ; warnings for < 90 % motor
+  voltage, overload, collapse; the disconnect refuses to open under load.
+  The simulator lives in an empty `<div class="eew" id="sr3d">` that the
+  script fills, so "✎ Edit page" (which empties `.eew`) can't break it. The
+  flat picture + SLD (v6) stays below as a fallback. Checked in headless
+  Chrome (SwiftShader WebGL, local three r128): no errors; 15 MW → 13.8 kV
+  784 A / 225.0 kV ∠28.2° 47 A / 3.916 kV 0.941 pu 2.60 kA, 33 kW loss,
+  T2 62 %; DS interlock; 28 MW Y–Y → no shift, 87 % warning, T2 126 %.
+  New Drive file `1HTd8o4DfG9wFjGHJurFdy0ewAfMLTAcF` (v7) in LessonItems
+  F76 (E76 updated); v6 `1pkoviNLnQBKHalUk6gKke61fXyqI8cQ3` kept.
 
