@@ -1430,4 +1430,17 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   the photos themselves were not seen before publishing. New Drive file
   `16W3lmpNZapcgF7BgrhAjaGynMsn25Thq` (v5) in LessonItems F76 (E76 summary
   updated); v4 `1uk55jhePxHYySseYWZrs0DEXEEnkx7Z_` kept for rollback.
+- **2026-12-22 14:20** — Data only: U6A "From the drawing to the real thing"
+  redone as **one connected picture** (owner: "actual interconnection … a
+  picture, not just images"): an inline SVG scene — power plant (cut away:
+  turbine + generator) → step-up transformer → gantry → transmission towers →
+  substation step-down transformer → factory (cut away: motor + pump), all
+  wired with three colour-coded phases, zone bands (13.8 / 230 / 4.16 kV),
+  "3 wires = 1 line" callout — with the IEC single-line diagram drawn
+  underneath and dashed arrows from each item to its symbol, plus a numbered
+  list of what to read from each. No external images any more (the v5
+  Wikimedia photo cards were removed). Scrolls sideways on phones (hint
+  shown under 780 px). Checked in Chrome, light and dark, 860 and 390 px.
+  New Drive file `1pkoviNLnQBKHalUk6gKke61fXyqI8cQ3` (v6) in LessonItems F76;
+  v5 `16W3lmpNZapcgF7BgrhAjaGynMsn25Thq` and v4 kept for rollback.
 
