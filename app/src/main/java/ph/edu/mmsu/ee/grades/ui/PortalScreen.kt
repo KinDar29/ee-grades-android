@@ -242,7 +242,19 @@ fun PortalScreen(onClose: () -> Unit, onSignedOut: (String?) -> Unit) {
                     return true
                 }
             }
-            loadUrl(BuildConfig.API_URL)
+            // Fill the space we're given, and load only once the view has a real
+            // size: Apps Script sizes the portal's frame from the window height
+            // when the page loads, and a web view loaded before layout reports
+            // 0, which left the portal stuck in a 150-px strip.
+            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+                override fun onLayoutChange(v: View, l: Int, t: Int, r: Int, b: Int, l0: Int, t0: Int, r0: Int, b0: Int) {
+                    if (r - l > 0 && b - t > 0) {
+                        v.removeOnLayoutChangeListener(this)
+                        if (url == null) v.post { loadUrl(BuildConfig.API_URL) }
+                    }
+                }
+            })
         }
     }
 
