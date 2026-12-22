@@ -584,6 +584,17 @@ Rules that matter:
   data: link into an `EEApp` save. Browsers are unaffected (no `EEApp`).
   Without the portal deployment the app still works there, but the person
   signs in once inside it and downloads do nothing.
+- From 1.5.0 the app **asks to update by itself** (`ui/UpdatePrompt.kt`, in
+  `AppRoot` for every screen and role, owner's request 2026-12-22): at start,
+  if `UpdateCheck` sees a newer release → "Update available · Update now /
+  Later" → downloads `releases/download/v<ver>/ee-grades.apk` to
+  `cache/updates/` (progress, Cancel; refused unless ≥ 1 MB and starts "PK")
+  → Android's installer via the FileProvider (`updates/` cache path,
+  permission `REQUEST_INSTALL_PACKAGES`). First time: "One more step" →
+  Settings "Allow from this source" (`ACTION_MANAGE_UNKNOWN_APP_SOURCES`),
+  install continues on return. Android always shows its own confirm for
+  sideloaded apps — a silent update is impossible outside the Play Store.
+  "Later" lasts until the next app start; the home banner stays.
 - From 1.3.1 the student home shows "Update available: version X" with a
   Download button (`data/UpdateCheck.kt`: HEAD on `/releases/latest`, reads the
   redirect's `/tag/vX` — no GitHub API rate limit; once per app start).
@@ -1402,4 +1413,7 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   default height). Fix: the portal WebView gets MATCH_PARENT layout params and
   loads only after its first real layout. New `test-app15` build sent; still
   not released, portal still not deployed.
+- **2026-12-22 09:40** — 1.5.0 (branch `app15`, unreleased): in-app update
+  prompt (see Android notes). Only users on 1.5.0+ get it; 1.4.x still has
+  the home-page banner.
 

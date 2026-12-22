@@ -35,6 +35,8 @@ private object Route {
 fun AppRoot() {
     val app: AppViewModel = viewModel()
 
+    UpdatePrompt()
+
     when (app.phase) {
         AuthPhase.Checking -> LoadingBlock()
 

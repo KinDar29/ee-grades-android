@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <cache-path name="course_files" path="course-files/" />
+    <!-- New app versions downloaded by the in-app updater (1.5.0+). -->
+    <cache-path name="updates" path="updates/" />
 </paths>
