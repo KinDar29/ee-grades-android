@@ -748,6 +748,37 @@ function rebuildRoster_(sectionId) {
   return withLock_(function () { return rebuildRosterUnlocked_(sectionId); });
 }
 
+/**
+ * The class page's roster check: compare the student IDs just read from the
+ * Grades tab with this class's rows in the enrollment index (the cached copy,
+ * no lock) and rewrite the index only when they differ, from the IDs already
+ * in hand (no second opening of the class file). Returns true if it wrote.
+ */
+function syncRosterIfChanged_(section, ids) {
+  var target = String(section.id);
+  var want = {};
+  var list = [];            // unique IDs, in roster order
+  (ids || []).forEach(function (id) {
+    var v = str_(id), k = v.toLowerCase();
+    if (k && !want[k]) { want[k] = true; list.push(v); }
+  });
+  var wanted = list.length;
+  var have = 0, same = true;
+  readTable_(tab_(TAB.ENROLLMENTS)).rows.forEach(function (r) {
+    if (str_(r['Section ID']) !== target) return;
+    have++;
+    if (!want[str_(r['Student ID']).toLowerCase()]) same = false;
+  });
+  if (same && have === wanted && Number(section.enrolled) === wanted) return false;
+
+  withLock_(function () {
+    writeEnrollmentIndex_(target, section.semesterId, list);
+    var row = findRow_(tab_(TAB.SECTIONS), 'Section ID', target);
+    if (row) updateObject_(tab_(TAB.SECTIONS), row._row, { 'Enrolled': list.length, 'Last Synced': nowStamp_() });
+  });
+  return true;
+}
+
 function rebuildRosterUnlocked_(sectionId) {
   var record = getSectionRecord_(sectionId);
   if (!record.spreadsheetId) return { count: 0 };

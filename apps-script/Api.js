@@ -493,13 +493,17 @@ function studentClassView_(data, me, s, studentId) {
 }
 
 /**
- * Every published score this student has, across their active classes, in one
- * small list. The web portal and the Android app compare it with what they
+ * Every published score this student has in the current semester's classes,
+ * in one small list. The web portal and the Android app compare it with what they
  * showed last time to spot new or changed scores. Nothing is stored here
  * about what a student has seen, so a direct edit in the sheet counts too.
  */
 function studentUpdates_(session) {
   if (session.role !== 'student') throw new Error('AUTH:Please sign in as a student.');
+  // Only the current semester's classes: each class checked means one more
+  // class sheet opened when its 10-minute copy has expired, and past classes
+  // rarely get new scores. Blank ACTIVE_SEMESTER_ID = every class, as before.
+  var active = str_(settings_()['ACTIVE_SEMESTER_ID']);
   var subjects = indexBy_(listSubjects_(), 'id');
   var semById = indexBy_(listSemesters_(), 'id');
   var byId = {};
@@ -514,6 +518,7 @@ function studentUpdates_(session) {
     if (!r) return;
     var status = str_(r['Status']).toLowerCase();
     if (status === 'deleted' || status === 'archived') return;
+    if (active && str_(r['Semester ID']) !== active) return;
 
     var sec = sectionRowToObject_(r, subjects, semById);
     var snap;
@@ -598,8 +603,14 @@ function adminSectionData_(session, sectionId) {
     };
   });
 
-  // Keep the enrollment index fresh whenever a class is opened.
-  try { rebuildRoster_(sectionId); } catch (err) { console.warn('roster sync: ' + err); }
+  // Keep the enrollment index fresh whenever a class is opened, but write it
+  // only when this class's list differs from it. Rewriting the whole index
+  // (every class of every semester) under the lock on each open, and on each
+  // hover prefetch, added a second opening of the class file and a locked
+  // write to every visit, and emptied everyone's cached copies.
+  try {
+    syncRosterIfChanged_(data.section, data.roster.map(function (r) { return r.studentId; }));
+  } catch (err) { console.warn('roster sync: ' + err); }
 
   return {
     section: data.section,

@@ -67,7 +67,8 @@ change log at the bottom for every change you ship.
 - `Sections.js` — per-section spreadsheets (Info / Grades / Assessments /
   Summary), assessment syncing, grade computation (`computeGrade_`).
 - New-score notifications: `student.updates` (`studentUpdates_` in `Api.js`)
-  returns every published score a student has; `sectionSnapshot_` in
+  returns every published score a student has in the classes of the active
+  semester (Settings `ACTIVE_SEMESTER_ID`; blank = every class); `sectionSnapshot_` in
   `Sections.js` caches each class's scores for 10 min and is cleared whenever
   scores or requirements change through the portal. The server keeps no "seen"
   state — the browser (localStorage `ee.seen.<id>`) and the app (DataStore
@@ -470,7 +471,11 @@ change log at the bottom for every change you ship.
 
 Rules that matter:
 - Writes to the master sheet go through `withLock_`. `rebuildRoster_` always
-  takes the lock (the enrollment index is rewritten as a whole).
+  takes the lock (the enrollment index is rewritten as a whole). Opening a
+  class (`adminSectionData_`, also run by the class list's hover prefetch)
+  calls `syncRosterIfChanged_` instead: it compares the IDs just read from the
+  Grades tab with that class's index rows (cached copy, no lock) and rewrites
+  the index only when they differ.
 - Student numbers must be written as text: `appendObject_` / `updateObject_`
   apostrophe-prefix the `TEXT_COLUMNS` ('Student ID', 'Set Password'), and
   bulk `setValues` of IDs go through `asText_()`. Otherwise Sheets turns IDs
@@ -1362,3 +1367,22 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   graded ✓/✗ and correct values, attendance check-in. No portal change.
   Pass reporter checked in Chrome (fires once; not after Show answers; again
   allowed after New). Debug build: see CI.
+
+- **2026-12-25** — Portal (branch `portal-speed-semester`, NOT deployed yet:
+  the owner's computer was offline, so the editor could not be reached).
+  Owner asked whether slow loading comes from scanning all classes. Checked:
+  the admin class list, Direct/Indirect assessment and Summary of Grades
+  already read only the active semester; the data is small (6 classes, one a
+  deleted test class; 136 enrollment rows). Two paths did touch every class:
+  (1) every class open, and every hover prefetch of a class row, rewrote the
+  whole enrollment index under the lock, opened the class file a second time
+  and wrote the Sections row (bumping the cached-copy versions for everyone);
+  now `syncRosterIfChanged_` writes only when the class's student list
+  differs. (2) `student.updates` opened every class a student ever had
+  (EE121 too) when its 10-min copy expired; now only the active semester's
+  classes (new scores in past classes no longer raise a "New" badge or phone
+  notification; the class page still shows them). Tested in Node with stubs
+  (11 checks: same list = no lock/no write, added/removed student, stale
+  Enrolled, duplicate/blank IDs, active-semester filter, blank setting = all
+  classes). Deploy from the pinned commit as version 55; app15's App.html
+  block then goes in the next version.
