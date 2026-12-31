@@ -22,6 +22,7 @@
 
 var INDIRECT = {
   CACHE_SECONDS: 300,
+  SURVEY_URL_SECONDS: 21600,   // workbookSurveyUrl_: 6 hours (CacheService's longest)
   TABS: {
     RESULTS: 'Indirect Assessment',
     RESPONSES: 'Survey Responses',
@@ -359,28 +360,70 @@ function indirectDashboard_(session, semesterId) {
 function refreshIndirect_(session, semesterId) {
   var cache = CacheService.getScriptCache();
   listSections_(str_(semesterId) || str_(settings_()['ACTIVE_SEMESTER_ID'])).forEach(function (sec) {
-    if (sec.workbookId) cache.removeAll(['indirect:' + sec.workbookId, 'course:' + sec.workbookId]);
+    if (sec.workbookId) cache.removeAll(['indirect:' + sec.workbookId, 'course:' + sec.workbookId, 'surveyurl:' + sec.workbookId]);
   });
   return indirectDashboard_(session, semesterId);
 }
 
 /* -------------------------------- student -------------------------------- */
 
-/** { url, submitted } for a student's class, or null when no survey is linked. */
+/**
+ * { url, submitted } for a student's class, or null when no survey is linked.
+ * The whole workbook is read (readIndirectWorkbook_, ~8 s when its 5-minute copy
+ * has expired) only when there IS a survey, to see who answered it. Without a
+ * Survey Link on the class, the workbook's own "Student link" comes from
+ * workbookSurveyUrl_ (one tab, kept 6 hours).
+ */
 function surveyForStudent_(section, studentId) {
   var url = str_(section.surveyUrl);
+  if (!url && section.workbookId) {
+    try {
+      url = workbookSurveyUrl_(section.workbookId);
+    } catch (err) {
+      console.warn('survey link: ' + err);
+    }
+  }
+  if (!/^https:\/\//i.test(url)) return null;
   var submitted = null;
   if (section.workbookId) {
     try {
-      var wb = readIndirectWorkbook_(section.workbookId);
-      if (!url) url = wb.formUrl;
-      submitted = wb.responders.indexOf(studentKey_(studentId)) > -1;
+      submitted = readIndirectWorkbook_(section.workbookId).responders.indexOf(studentKey_(studentId)) > -1;
     } catch (err) {
       console.warn('survey status: ' + err);
     }
   }
-  if (!/^https:\/\//i.test(url)) return null;
   return { url: url, submitted: submitted };
+}
+
+/**
+ * The workbook's "Student link" ('' when it has none): the Survey Items tab
+ * only, or the full read's copy when one is cached. Kept 6 hours; ↻ Refresh on
+ * the Indirect tab and changing a class's workbook clear it.
+ */
+function workbookSurveyUrl_(workbookId) {
+  var cache = CacheService.getScriptCache();
+  var key = 'surveyurl:' + workbookId;
+  var hit = cache.get(key);
+  if (hit) {
+    try { return str_(JSON.parse(hit).url); } catch (err) { /* read again */ }
+  }
+  var url = '', known = false;
+  var full = cache.get('indirect:' + workbookId);
+  if (full) {
+    try { url = str_(JSON.parse(full).formUrl); known = true; } catch (err) { /* read the tab */ }
+  }
+  if (!known) {
+    var items = SpreadsheetApp.openById(workbookId).getSheetByName(INDIRECT.TABS.ITEMS);
+    if (items) {
+      items.getDataRange().getDisplayValues().forEach(function (r) {
+        for (var j = 0; j < r.length - 1; j++) {
+          if (/^student link/i.test(str_(r[j])) && /^https?:\/\//.test(str_(r[j + 1]))) url = str_(r[j + 1]);
+        }
+      });
+    }
+  }
+  try { cache.put(key, JSON.stringify({ url: url }), INDIRECT.SURVEY_URL_SECONDS); } catch (err) { /* ignore */ }
+  return url;
 }
 
 /** ▶ Run from the editor to check the dashboard data for the active semester. */

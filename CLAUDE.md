@@ -67,7 +67,8 @@ change log at the bottom for every change you ship.
 - `Sections.js` — per-section spreadsheets (Info / Grades / Assessments /
   Summary), assessment syncing, grade computation (`computeGrade_`).
 - New-score notifications: `student.updates` (`studentUpdates_` in `Api.js`)
-  returns every published score a student has; `sectionSnapshot_` in
+  returns every published score a student has in the classes of the active
+  semester (Settings `ACTIVE_SEMESTER_ID`; blank = every class); `sectionSnapshot_` in
   `Sections.js` caches each class's scores for 10 min and is cleared whenever
   scores or requirements change through the portal. The server keeps no "seen"
   state — the browser (localStorage `ee.seen.<id>`) and the app (DataStore
@@ -98,6 +99,12 @@ change log at the bottom for every change you ship.
   Indirect tab's labels follow it), direct %CO per student so direct
   attainment is per section too, survey responders mapped to sections by
   student number, lab-only CO statements (CO4) dropped.
+  Student class page (`surveyForStudent_`): the whole workbook is read (to
+  see who answered) ONLY when there is a survey link — the class's Survey
+  Link, else the workbook's "Student link" from `workbookSurveyUrl_` (Survey
+  Items tab only, cached 6 h under `surveyurl:<workbookId>`; ↻ Refresh and
+  changing a class's workbook clear it). Reading the whole EE124 workbook on
+  every class open cost ~8 s and showed nothing (2026-12-31).
 - `CourseAssessment.js` + `CadsAssets.js` — **Course Assessment Data Sheet**
   (own admin tab "Course Assessment Data Sheet", `renderCadsTab` /
   `cadsPreview` in App.html: pick a section → CO attainment table and the
@@ -470,7 +477,11 @@ change log at the bottom for every change you ship.
 
 Rules that matter:
 - Writes to the master sheet go through `withLock_`. `rebuildRoster_` always
-  takes the lock (the enrollment index is rewritten as a whole).
+  takes the lock (the enrollment index is rewritten as a whole). Opening a
+  class (`adminSectionData_`, also run by the class list's hover prefetch)
+  calls `syncRosterIfChanged_` instead: it compares the IDs just read from the
+  Grades tab with that class's index rows (cached copy, no lock) and rewrites
+  the index only when they differ.
 - Student numbers must be written as text: `appendObject_` / `updateObject_`
   apostrophe-prefix the `TEXT_COLUMNS` ('Student ID', 'Set Password'), and
   bulk `setValues` of IDs go through `asText_()`. Otherwise Sheets turns IDs
@@ -1362,3 +1373,48 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   graded ✓/✗ and correct values, attendance check-in. No portal change.
   Pass reporter checked in Chrome (fires once; not after Show answers; again
   allowed after New). Debug build: see CI.
+
+- **2026-12-25** — Portal (branch `portal-speed-semester`, NOT deployed yet:
+  the owner's computer was offline, so the editor could not be reached).
+  Owner asked whether slow loading comes from scanning all classes. Checked:
+  the admin class list, Direct/Indirect assessment and Summary of Grades
+  already read only the active semester; the data is small (6 classes, one a
+  deleted test class; 136 enrollment rows). Two paths did touch every class:
+  (1) every class open, and every hover prefetch of a class row, rewrote the
+  whole enrollment index under the lock, opened the class file a second time
+  and wrote the Sections row (bumping the cached-copy versions for everyone);
+  now `syncRosterIfChanged_` writes only when the class's student list
+  differs. (2) `student.updates` opened every class a student ever had
+  (EE121 too) when its 10-min copy expired; now only the active semester's
+  classes (new scores in past classes no longer raise a "New" badge or phone
+  notification; the class page still shows them). Tested in Node with stubs
+  (11 checks: same list = no lock/no write, added/removed student, stale
+  Enrolled, duplicate/blank IDs, active-semester filter, blank setting = all
+  classes). Deploy from the pinned commit as version 55; app15's App.html
+  block then goes in the next version. (Deployed 2026-12-31 as version 55 —
+  see the next entry.)
+- **2026-12-31 17:22** — Portal deployment **version 55 is live** (the
+  2026-12-25 entry, commit 9cc3096). **17:42 — version 56**: the student class
+  page reads the assessment workbook only when the class has a survey
+  (`surveyForStudent_` / `workbookSurveyUrl_`, see the IndirectAssessment
+  note). Found by timing every main action from the editor (temporary
+  read-only functions, removed; times inside the server, Apps Script's fixed
+  ~1–2 s per web call comes on top): admin.home 1.6 s; admin class open
+  2.5–2.9 s first / 1.4–1.7 s again; student.home 1.5–1.8 s; student.learn
+  3.6 / 2.5 s; student.updates 2.5 / 1.8 s; **student.class 15.1 s first**
+  / 2.9 s again — of the 15 s, 8.1 s was the whole EE124 workbook read for a
+  survey card that is never shown (EE124 has no survey); class sheet 1.4 s,
+  problem sets + unit gate 2.4 s first / 1.0 s, materials 0.2 s, exams
+  0.3–0.4 s. After version 56: student.class with every cache emptied
+  (table cache + workbook copies) 5.8–8.2 s, again 2.3–2.5 s. The Executions
+  page showed api calls of up to 14.7 s this morning. One intended change:
+  a workbook-only survey link now shows even when the workbook's results tabs
+  can't be read (card without ✓; before, the card disappeared). Tested in
+  Node with stubs (16 checks, incl. old vs new on 192 combinations) + the
+  Dec 25 checks 11/11. Deployed from the pinned commits (raw GitHub → editor
+  models; hashes matched); after a reload all 28 editor files matched
+  bc39e07; /exec sign-in page checked. Still waiting: app15's App.html block
+  (next portal version, then merge app15). A read-only copy of the portal on
+  the owner's Raspberry Pi ("darrel"; "bems" runs the thesis and stays out)
+  was discussed and is **on hold** (owner) — darrel boots from a 7.6 GB USB
+  stick with 1.1 GB free and is on Wi-Fi.
