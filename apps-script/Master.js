@@ -287,7 +287,7 @@ function updateSection_(session, data) {
     if (data.workbook !== undefined) patch['Assessment Workbook'] = workbookId_(data.workbook);
     updateObject_(sheet, row._row, patch);
     if (patch['Assessment Workbook']) {
-      try { CacheService.getScriptCache().remove('indirect:' + patch['Assessment Workbook']); } catch (err) { /* ignore */ }
+      try { CacheService.getScriptCache().removeAll(['indirect:' + patch['Assessment Workbook'], 'surveyurl:' + patch['Assessment Workbook']]); } catch (err) { /* ignore */ }
     }
 
     // Keep the spreadsheet name and Info tab in step.
