@@ -25,6 +25,9 @@ change log at the bottom for every change you ship.
 - Root Drive folder: `ROOT_FOLDER` in `apps-script/Config.js`. The master
   spreadsheet ID and the token/pepper secrets live in **Script Properties**, not
   in code. Never put secrets in this repo — it is public.
+- **No student names, student numbers or single students' grades in this file,
+  in commit messages or in pull requests: everyone can read them.** Write
+  "one student" and keep the details in the portal or the workbook.
 - Short link for people: **https://kindar29.github.io/ee-grades-android/**
   (`docs/index.html`, GitHub Pages from `main` /docs) — forwards to the clean
   `/exec` URL. Google adds `/u/1/` to links opened from Drive/Gmail, which
@@ -665,9 +668,8 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
 - **2026-11-12** — Data only: EE121 Final Exam scores entered from
   `EE121_Final_Exam_Scores.xlsx` (Drive › EE121 Final Exam › 1 Results; /50,
   official rule, doubled to the column's max of 100; no-sheet students left
-  blank). Fixed Agbayani's Student ID (25-050550 → 25-050432; 25-050550 is
-  Buenavista, BSECE) and added Buenavista's account (unique starting password,
-  must change).
+  blank). Fixed one student's ID, which was another student's number, and
+  added that other student's account (unique starting password, must change).
 - **2026-11-12** — Short link https://kindar29.github.io/ee-grades-android/
   (GitHub Pages) that always opens the portal's clean address.
 - **2026-11-14** — Portal deployment version 19. Materials: modules, problem sets,
@@ -797,10 +799,10 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
 - **2026-11-17 23:55** — Data only: lab final averages pasted into the EE121
   workbook's Final Grade lab table (L9:M97, 89 students) from the lab
   instructors' files — BSECE: Direct Assessment %CO4 (15% ME + 15% FE + 70%
-  lab); BSEE 2A: AVERAGE column; BSEE 2B: TOTAL AVERAGE. Domingo's lab file
-  ID 24-140203 → our 24-140202 (same name); Ulep had no ID in the 2B file
-  (matched by name). Avanzado (24-050384, 2B) is not in the 2B lab file —
-  still "Waiting for lab average".
+  lab); BSEE 2A: AVERAGE column; BSEE 2B: TOTAL AVERAGE. One ID in the lab
+  files differs from ours by a digit (same name) and one is missing in the 2B
+  file (matched by name). One 2B student is not in the 2B lab file — still
+  "Waiting for lab average".
 - **2026-11-17 23:58** — Data only: EE121 workbook Final Grade rule (owner's):
   if the lecture or the lab average (each rounded to a whole number) is below
   50, the final grade is that failing component's grade (4.00 / 5.00; the
@@ -834,34 +836,30 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   outside. `CADS_CSS` now resets those inside `.cads`; Final Grade names stay
   on one line. The test harness now loads `Styles.html` in dark mode so the
   sample matches what the portal produces.
-- **2026-11-18 09:58** — Data only: Avanzado (24-050384) marked **Dropped** in
-  BSEE 2B's Final Status tab (owner: dropped in lecture, so dropped in lab too;
-  matches the workbook). Tariga (24-050234) was already Dropped there.
-- **2026-11-18 10:15** — Data only: EE121 workbook Final Grade, Sugui
-  (24-050329, BSEE 2A) lab final average 0 → **60** in the lab table (M69),
-  owner's request (final grade must be 3.00): lecture 53.63, final average 55
-  → 3.00 PASSED. G70 had been typed over with 70; its lookup formula is back.
+- **2026-11-18 09:58** — Data only: one student marked **Dropped** in BSEE 2B's
+  Final Status tab (owner: dropped in lecture, so dropped in lab too; matches
+  the workbook).
+- **2026-11-18 10:15** — Data only: EE121 workbook Final Grade, one lab final
+  average corrected in the lab table (owner's request). G70 had been typed over
+  with 70; its lookup formula is back.
 - **2026-11-18 10:55** — Portal deployment version 36: Course Assessment Data Sheet:
   Final Grade (1.00–5.00) in the Final Grade table is now a fillable PDF field
-  (centred, like Remarks). Sugui's lab average checked from the editor with a
-  temporary read-only function (removed): the server reads 60 / 3.00 PASSED —
-  the 0 the owner saw was a data sheet loaded before the 10:15 change.
+  (centred, like Remarks). The corrected lab average checked from the editor with
+  a temporary read-only function (removed): the server reads the new value —
+  the old one the owner saw was a data sheet loaded before the 10:15 change.
 - **2026-11-18 11:00** — Data only: EE121 workbook Final Grade — lab "INC"
-  for Calizo, Fernandez (Jeremi Kale, 2A), Gamit, Sugui, Viernes, Villanueva
-  (lab table M48, M57, M58, M69, M73, M74). Owner's rule, columns I:J rows
+  entered in the lab table where the lab is incomplete. Owner's rule, columns I:J rows
   9–208: lab INC → final grade INC (remark INCOMPLETE) when the lecture
   (rounded) is passing, else the lecture's 4.00 / 5.00 (CONDITIONAL /
-  FAILED); lab DROPPED → final grade **DRP** (remark DROPPED). Result:
-  Calizo, Sugui INC; Fernandez 4.00; Gamit, Viernes, Villanueva 5.00;
-  Avanzado DRP. (version 36) App.html reads "DRP" as dropped.
-- **2026-11-18 10:58** — Data only: Gamit (24-050246, 2A) dropped in lecture
-  (already Dropped in the portal's Final Status) → lab M58 "DROPPED", final
-  grade DRP, remark DROPPED (was 5.00 FAILED).
-- **2026-11-18 11:04** — Data only: Sugui (24-050329) is NOT lab INC (owner's
-  correction) — lab M69 back to **60**, final average 55 → 3.00 PASSED.
-  Lab INC now: Calizo, Fernandez (Jeremi Kale), Viernes, Villanueva.
-- **2026-11-18 11:40** — Data only: EE121 workbook — Ulep (25-050463, 2B,
-  the 90th student) was missing from the data sheet because the **Direct
+  FAILED); lab DROPPED → final grade **DRP** (remark DROPPED). (version 36)
+  App.html reads "DRP" as dropped.
+- **2026-11-18 10:58** — Data only: a student who dropped in lecture (already
+  Dropped in the portal's Final Status) → lab "DROPPED", final grade DRP,
+  remark DROPPED.
+- **2026-11-18 11:04** — Data only: one of the lab "INC" entries taken back
+  (owner's correction).
+- **2026-11-18 11:40** — Data only: EE121 workbook — the 90th student
+  was missing from the data sheet because the **Direct
   Assessment** and **Indirect Assessment** tabs only had 89 student rows
   (Class Data rows 9–97). Added one row to each (copied formulas → Class
   Data row 98) and widened their summary ranges (Direct 18:107, Indirect
@@ -1140,19 +1138,15 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   EE121 (workbook Final Grade PASSED, or a CONDITIONAL who scored ≥ 25/50 on
   Removal Exam or Removal Exam 2). Written straight to the class sheets'
   Grades tabs (IDs as text) + master Enrollments rows (same result as
-  `enrollStudents_`). BSEE 2-A +13 (Amigo, Bartolome, Magno, Manzano, Sugui,
-  Tañeca; removal passers Agcaoili, Ladia, Pascua, Putulan; and from 2B, owner's
-  request, Turingan, Dalo, Gatdula) → 27. BSEE 2-B +10 removal passers
-  (Agbayani, Andrada, Padayao, Prenicolas, Regacho, Ruiz, Sanchez J., Tadena,
-  Tubera, Ulep) → 17. Not enrolled: failed / INC / dropped, and Fernandez
-  (Jeremi Kale) — removal passed but lab INC.
+  `enrollStudents_`). BSEE 2-A +13 (removal passers included, and three from
+  2B on the owner's request) → 27. BSEE 2-B +10 → 17. Not enrolled: failed /
+  INC / dropped, also where the removal was passed but the lab is INC.
 - **2026-12-07 09:50** — Data only: EE124 rosters matched to the university's
   official class lists (MMSU Roster, as of 2026-12-07). BSEE 2-A → 20:
-  removed Darisan, Benzon, Sugui, Agcaoili, Pascua, Putulan, Turingan,
-  Gatdula; Tubera moved in from 2-B. BSEE 2-B → 15: removed Tadena (and
-  Tubera, moved). Grades tabs and master Enrollments rewritten. On the
-  official 2-A list but with no portal account: **Villacentino, Angelie
-  Acoba (24-050265)** — not enrolled until an account exists.
+  eight removed, one moved in from 2-B. BSEE 2-B → 15: one removed (and the one
+  that moved). Grades tabs and master Enrollments rewritten. One student on the
+  official 2-A list has no portal account — not enrolled until an account
+  exists.
 - **2026-12-08 11:29** — Portal deployment versions 47 + 48: problem-set
   **late penalty** (points per minute late, typed score kept, gradebook gets
   the score after the deduction) and a self-assessment row under every unit
@@ -1241,13 +1235,12 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   band), save/late/lock/grade flow with stubs, UI in Chromium with mocks.
 
 - **2026-12-10 16:40** — Data only: EE124 BSEE 2-A matched to the owner's new
-  official roster (30): enrolled Agcaoili Z. (25-050366), Benzon, Calizo,
-  Darisan, Fernandez (Jeremi Kale), Gatdula, Pascua, Putulan, Turingan
-  (Grades rows 23–31 + master Enrollments; Sections Enrolled = 30). The other
-  21 (incl. Villacentino, 24-050265) were already enrolled; nobody removed.
+  official roster (30): nine enrolled (Grades rows 23–31 + master
+  Enrollments; Sections Enrolled = 30). The other 21 were already enrolled;
+  nobody removed.
 - **2026-12-10 16:45** — Data only: EE124 BSEE 2-B matched to the owner's new
-  official roster (16): enrolled Tadena (25-050459; removed 2026-12-07);
-  the other 15 already enrolled; Sections Enrolled = 16.
+  official roster (16): one enrolled again (removed 2026-12-07); the other 15
+  already enrolled; Sections Enrolled = 16.
 - **2026-12-10 23:05** — Data only (live at once): **Units II–VII learning
   space expanded** (see "More practice in Units II–VII"). 21 lecture pages
   rebuilt as new Drive files (LessonItems F44–F84 now point to them; the Dec 5
@@ -1418,3 +1411,6 @@ and the AuditLog for errors. If you are that task, see its prompt for the steps.
   the owner's Raspberry Pi ("darrel"; "bems" runs the thesis and stays out)
   was discussed and is **on hold** (owner) — darrel boots from a 7.6 GB USB
   stick with 1.1 GB free and is on Wi-Fi.
+- **2026-12-31 23:36** — Notes only: the "Data only" entries shortened, and the rule
+  about students added under Key identifiers. Nothing in the portal or the app
+  changed.
